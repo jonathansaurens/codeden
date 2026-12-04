@@ -96,6 +96,15 @@ codeden-remote          # tunnel to mbp and open CodeDen
 codeden-remote stop     # close the tunnel
 ```
 
+## Memory guard
+
+macOS has no per-app memory limit, so one runaway command an agent runs (a test that loops while
+allocating, for example) can take the whole Mac down. `scripts/fork/memory-guard-install.sh`
+installs a LaunchAgent that watches every process started under CodeDen or CodeDen Fork and kills
+one that goes over 8 GB, compressed memory included. The app's own processes are left alone. Kills
+are logged in `~/.codeden/logs/memory-guard.log`, and the agent sees its command fail (exit 137).
+Pass another limit in GB as the argument, or `--remove` to uninstall.
+
 ## Releasing
 
 `scripts/fork/sync.sh --release` does all of it: it rebuilds, checks, picks the next
