@@ -13,11 +13,16 @@ LOG=${CODEDEN_MEMORY_GUARD_LOG:-$HOME/.codeden/logs/memory-guard.log}
 mkdir -p "$(dirname "$LOG")"
 echo "$(date '+%F %T') guard started: limit ${LIMIT_MB} MB for processes under \"$MATCH\"" >> "$LOG"
 
+# `top` is what costs: run it each second only for processes already over 1 GB resident, and for
+# every process under the app each 5th second (memory macOS compressed doesn't show in RSS).
+tick=0
 while true; do
-  # pid → ppid and command, and the pids under the app (its descendants that aren't the app).
-  under=$(ps -axo pid=,ppid=,command= | awk -v m="$MATCH" '
-    { pid=$1; ppid[pid]=$2; $1=""; $2=""; cmd[pid]=$0; if ($0 ~ m) app[pid]=1 }
-    END { for (p in ppid) { if (app[p]) continue; q=ppid[p]; n=0
+  tick=$(( (tick + 1) % 5 ))
+  # The pids under the app (its descendants that aren't the app), with their RSS in KB.
+  under=$(ps -axo pid=,ppid=,rss=,command= | awk -v m="$MATCH" -v all="$tick" '
+    { pid=$1; ppid[pid]=$2; rss[pid]=$3; $1=""; $2=""; $3=""; if ($0 ~ m) app[pid]=1 }
+    END { for (p in ppid) { if (app[p]) continue; if (all != 0 && rss[p] < 1048576) continue
+            q=ppid[p]; n=0
             while (q > 1 && n++ < 50) { if (app[q]) { print p; break } q=ppid[q] } } }')
   if [ -n "$under" ]; then
     # top's MEM is the footprint, compressed memory included (ps's RSS leaves that out).
