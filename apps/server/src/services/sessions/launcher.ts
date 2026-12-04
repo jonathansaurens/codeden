@@ -392,10 +392,10 @@ export class SessionLauncher {
       readOnly: session.role !== "agent",
       codedenHome: this.deps.home,
       artifactsDir: this.deps.artifacts?.sessionDir(session.id),
-      ...(this.deps.fullLetsAgentDecide?.() ? { fullLetsAgentDecide: true } : {}),
       mcpServers,
       ...(ownBranch(session) ? { ownBranch: ownBranch(session) } : {}),
       ...(project?.agentCiEnv === false ? { ciEnv: false } : {}),
+      ...(this.deps.fullLetsAgentDecide?.() ? { fullLetsAgentDecide: true } : {}),
     });
   }
 
