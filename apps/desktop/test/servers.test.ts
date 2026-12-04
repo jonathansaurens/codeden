@@ -303,6 +303,8 @@ describe("Servers menu", () => {
       open: (id) => opened.push(id),
       add: () => {},
       manage: () => {},
+      startWith: "last",
+      setStartWith: () => {},
     });
     const items = (menu.submenu ?? []) as Array<{
       label?: string;
@@ -330,8 +332,48 @@ describe("Servers menu", () => {
       retryLoading: noop,
       quit: noop,
       zoom: noop,
-      servers: { list: servers, open: noop, add: noop, manage: noop },
+      servers: {
+        list: servers,
+        open: noop,
+        add: noop,
+        manage: noop,
+        startWith: "last",
+        setStartWith: noop,
+      },
     });
     expect(menu.some((m) => m.label === "Servers")).toBe(true);
+  });
+});
+
+describe("Open at Start menu", () => {
+  const list = [
+    { id: "local", name: "This Mac", url: null },
+    { id: "a1b2c3d4e5f6", name: "MacBook Pro", url: "http://10.1.2.3:4317" },
+  ];
+  it("lists Last Used, then every server, with the choice checked", () => {
+    const chosen: string[] = [];
+    const menu = serversMenu({
+      list,
+      open: () => {},
+      add: () => {},
+      manage: () => {},
+      startWith: "a1b2c3d4e5f6",
+      setStartWith: (id) => chosen.push(id),
+    });
+    const items = (menu.submenu ?? []) as Array<{ label?: string; submenu?: unknown }>;
+    const start = items.find((i) => i.label === "Open at Start");
+    const options = (start?.submenu ?? []) as Array<{
+      label: string;
+      type: string;
+      checked: boolean;
+      click: () => void;
+    }>;
+    expect(options.map((o) => [o.label, o.type, o.checked])).toEqual([
+      ["Last Used", "radio", false],
+      ["This Mac", "radio", false],
+      ["MacBook Pro", "radio", true],
+    ]);
+    options[0]?.click();
+    expect(chosen).toEqual(["last"]);
   });
 });
