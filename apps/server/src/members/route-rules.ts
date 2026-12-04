@@ -127,6 +127,8 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
   "POST /projects/:id/factory/digest": o(project()),
   "GET /projects/:id/factory/scorecard": v(project()),
   "GET /projects/:id/factory/items/:itemId": v(project()),
+  "GET /projects/:id/factory/step-times": v(project()),
+  "GET /projects/:id/factory/items/:itemId/step-times": v(project()),
   "POST /projects/:id/factory/admit": o(project()),
   "POST /projects/:id/factory/set-type": o(project()),
   "POST /projects/:id/factory/items/:itemId/retry": o(project()),
