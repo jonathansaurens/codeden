@@ -40,7 +40,7 @@ export function runsInRisk(
   }
   const access = codedenAccess(dir, reads ? forReading(ctx) : ctx);
   if (access === "credentials") {
-    return credentialsRisk(`Runs in a folder holding ${CODEDEN_WHAT.credentials}: ${dir}`);
+    return credentialsRisk(`Runs in a folder holding ${CODEDEN_WHAT.credentials}: ${dir}`, true);
   }
   if (access) return credentialsRisk(`Runs in ${CODEDEN_WHAT.home}: ${dir}`);
   if (reads || isWritable(dir, ctx) || isTempRoot(dir, ctx)) return undefined;

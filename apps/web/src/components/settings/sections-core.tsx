@@ -284,6 +284,15 @@ export function AutonomySettings() {
       >
         <span className="text-2xs text-muted-foreground">Always ask</span>
       </SettingRow>
+      <SettingRow
+        label="Full lets the agent decide"
+        help="At Full, CodeDen stops judging commands: Claude Code decides in its own auto mode, Codex in its sandbox. CodeDen still asks before an agent touches its own credentials, an agent's login or an agent's allow-list. Applies to sessions started or resumed after you change it."
+      >
+        <Switch
+          checked={settings.autonomy.fullLetsAgentDecide}
+          onCheckedChange={(v) => update({ autonomy: { fullLetsAgentDecide: v } })}
+        />
+      </SettingRow>
     </SettingsSection>
   );
 }

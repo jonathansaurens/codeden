@@ -293,6 +293,7 @@ export function createServices(opts: ServicesOptions): AppServices {
     git: gitBroker,
     sandboxes,
     tokenSaver: () => opts.settings.get().tokenSaver,
+    fullLetsAgentDecide: () => opts.settings.get().autonomy.fullLetsAgentDecide,
     log: opts.log,
   });
   // Before the session service: a start in a project the start-up check hasn't reached checks it.

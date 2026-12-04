@@ -1,6 +1,6 @@
 import type { PermissionMode } from "@anthropic-ai/claude-agent-sdk";
 import type { ApprovalAction, AutonomyLevel } from "@codeden/contracts";
-import { asksAtEveryLevel, touchesCodeden } from "../policy/assessment";
+import { asksAtFull, touchesCodeden } from "../policy/assessment";
 import { isInNotes } from "../policy/paths";
 import { readOnlyCommandDenial } from "../policy/read-only";
 import type { RiskContext } from "../policy/risk";
@@ -27,15 +27,22 @@ export type Gate = { ask: false } | { ask: true; action: ApprovalAction; reason:
  * - supervised -> `default`, and every edit/command is forced to ask via a PreToolUse hook
  * - auto       -> `acceptEdits`, plus the risky-action classifier
  * - full       -> `bypassPermissions`, asking only for writes outside the worktree (the OS
- *                 temp directory counts as inside, except for secrets files there)
+ *                 temp directory counts as inside, except for secrets files there). When Full
+ *                 lets the agent decide (`fullLetsAgentDecide`): `auto`, Claude Code's own
+ *                 classifier decides what runs and what it asks about reaches the user; CodeDen
+ *                 asks only before a credential is handed over (`asksAtFull`)
  * Plan mode overrides all of them with `plan`. CodeDen's own credential files ask at every
  * level and are refused for read-only sessions (`../policy/codeden-home`).
  */
-export function permissionModeFor(autonomy: AutonomyLevel, planMode: boolean): PermissionMode {
+export function permissionModeFor(
+  autonomy: AutonomyLevel,
+  planMode: boolean,
+  letAgentDecide = false,
+): PermissionMode {
   if (planMode) return "plan";
   if (autonomy === "read_only" || autonomy === "supervised") return "default";
   if (autonomy === "auto") return "acceptEdits";
-  return "bypassPermissions";
+  return letAgentDecide ? "auto" : "bypassPermissions";
 }
 
 /**
@@ -164,7 +171,7 @@ export class ClaudePolicy {
       return { ask: false };
     }
     if (!risk.risky) return { ask: false };
-    if (this.autonomy === "full" && risk.action !== "outside_worktree" && !asksAtEveryLevel(risk)) {
+    if (this.autonomy === "full" && !asksAtFull(risk, this.ctx.fullLetsAgentDecide)) {
       return { ask: false };
     }
     return { ask: true, action: risk.action, reason: risk.reason };
@@ -176,11 +183,13 @@ export class ClaudePolicy {
 
   /**
    * Whether a `canUseTool` call (Claude's own permission prompt) needs the user. In supervised
-   * mode everything Claude asks about goes to the user; otherwise only gated calls do.
+   * mode, and at Full when it lets the agent decide (Claude Code's `auto` mode asked), everything
+   * Claude asks about goes to the user; otherwise only gated calls do.
    */
   needsUser(toolName: string, input: Record<string, unknown>, dir?: string): Gate {
     const gate = this.gate(toolName, input, dir);
-    if (gate.ask || this.autonomy !== "supervised") return gate;
+    const agentDecides = this.autonomy === "full" && this.ctx.fullLetsAgentDecide === true;
+    if (gate.ask || (this.autonomy !== "supervised" && !agentDecides)) return gate;
     if (this.sessionAllow.has(this.key(toolName, input))) return gate;
     return {
       ask: true,
