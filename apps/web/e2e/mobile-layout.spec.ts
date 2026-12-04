@@ -102,7 +102,8 @@ for (const size of SIZES) {
         ["inbox", "/inbox"],
         ["project home", `/projects/${project}`],
         ["automations", `/projects/${project}/automations`],
-        ["agents", "/agents?tab=memory&project=global"],
+        ["memory", `/projects/${project}/memory`],
+        ["agents", "/agents?tab=skills&project=global"],
         ["settings", "/settings/network"],
       ];
       for (const [label, path] of screens) {

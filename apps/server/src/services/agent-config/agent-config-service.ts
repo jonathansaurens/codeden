@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import {
   type AgentConfigDiff,
   type AgentConfigListQuery,
@@ -40,6 +40,7 @@ import { AgentConfigHooks } from "./hooks-service";
 import { applyChange, claudeProjectKey, diffChange, readServers, sourceFor } from "./mcp";
 import { loadedOpenCodeCommands } from "./opencode-commands";
 import { claudeAutoMemoryDir, findGitRoot, mainRepoRoot, readJson } from "./paths";
+import { withReferences } from "./references";
 import { AgentConfigSkills } from "./skills-service";
 import { loadedClaudeCommands, mergeSlashCommands, skillCommand } from "./slash-commands";
 
@@ -66,6 +67,13 @@ export interface AgentConfigServiceDeps {
   isRemote?: (sessionId: string) => boolean;
 }
 
+/** Compares paths as the file system does: case-insensitively on Windows and macOS. */
+const samePathAs = (a: string) => {
+  const fold = process.platform === "linux" ? (s: string) => s : (s: string) => s.toLowerCase();
+  const want = fold(resolve(a));
+  return (b: string) => fold(resolve(b)) === want;
+};
+
 /** Extra time the server waits for the runner beyond the test's own timeout. */
 const MCP_TEST_SLACK_MS = 5_000;
 
@@ -80,7 +88,11 @@ export class AgentConfigService {
   readonly skills: AgentConfigSkills;
 
   constructor(private readonly deps: AgentConfigServiceDeps) {
-    this.files = new AgentConfigFiles((l) => this.rootDir(l), deps.backupDir);
+    this.files = new AgentConfigFiles(
+      (l) => this.rootDir(l),
+      deps.backupDir,
+      (l, absolutePath) => this.isReferenced(l, absolutePath),
+    );
     this.hooks = new AgentConfigHooks({
       home: deps.home,
       project: (id) => this.project(id),
@@ -95,17 +107,38 @@ export class AgentConfigService {
     });
   }
 
+  /**
+   * Every provider's files for the user (and the project), with the Markdown files their memory
+   * files import or link to (`references.ts`).
+   */
   list(query: AgentConfigListQuery): AgentConfigListResponse {
     const project = query.projectId ? this.project(query.projectId) : null;
-    const wantClaude = query.provider !== "codex";
-    const wantCodex = query.provider !== "claude";
+    const files = this.discovered(project, query.provider).filter(
+      (f) => !query.kind || f.kind === query.kind,
+    );
+    return { files, autoMemoryDir: project?.autoMemoryDir ?? null };
+  }
+
+  private discovered(project: ProjectRef | null, provider?: AgentConfigProvider) {
+    const wantClaude = provider !== "codex";
+    const wantCodex = provider !== "claude";
     const files = [
       ...(wantClaude ? listClaudeUser(this.deps.home) : []),
       ...(wantCodex ? listCodexUser(this.deps.home) : []),
       ...(project && wantClaude ? listClaudeProject(project) : []),
       ...(project && wantCodex ? listCodexProject(project) : []),
-    ].filter((f) => !query.kind || f.kind === query.kind);
-    return { files, autoMemoryDir: project?.autoMemoryDir ?? null };
+    ];
+    return withReferences(files, { home: this.deps.home, project });
+  }
+
+  /**
+   * True when a memory file of the user (or the locator's project) imports or links to this
+   * file, so the file API may open it although it isn't a known agent-config location.
+   */
+  private isReferenced(locator: AgentConfigLocator, absolutePath: string): boolean {
+    const project = locator.projectId ? this.project(locator.projectId) : null;
+    const target = samePathAs(absolutePath);
+    return this.discovered(project).some((f) => f.kind === "reference" && target(f.absolutePath));
   }
 
   // ------------------------------------------------------------------- MCP servers

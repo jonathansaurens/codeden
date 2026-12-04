@@ -106,4 +106,31 @@ describe("CodeDen's automation files and vision (#389)", () => {
     expect(classifyWrite("docs/VISION.md", posix).risky).toBe(false);
     expect(classifyWrite(".codeden/sub/VISION.md", posix).risky).toBe(false);
   });
+
+  it("asks before a write of a VISION.md at the worktree root, the factory's fallback vision", () => {
+    for (const file of ["VISION.md", "vision.md", "./Vision.md", "/work/repo/VISION.md"]) {
+      expect(classifyWrite(file, posix), file).toMatchObject({
+        risky: true,
+        action: "file_change",
+      });
+    }
+    expect(classifyWrite("VISION.md", win)).toMatchObject({ risky: true });
+    expect(classifyWrite("C:\\work\\repo\\vision.md", win)).toMatchObject({ risky: true });
+    for (const command of [
+      "echo x > VISION.md",
+      "cp /tmp/v.md ./vision.md",
+      `python -c "open('VISION.md','w').write('x')"`,
+    ]) {
+      expect(reason(command), command).toContain("vision");
+    }
+    // Not the root: a vision file in a folder, or another file with the name inside it.
+    for (const command of [
+      "echo x > docs/VISION.md",
+      "echo x > VISION.md.bak",
+      "cat VISION.md",
+      `python -c "open('docs/VISION.md','w').write('x')"`,
+    ]) {
+      expect(classifyCommand(command, posix).risky, command).toBe(false);
+    }
+  });
 });

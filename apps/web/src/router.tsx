@@ -46,6 +46,7 @@ const FactoryViewPage = lazyRouteComponent(
 );
 const HomePage = lazyRouteComponent(() => import("@/routes/home"), "HomePage");
 const InboxPage = lazyRouteComponent(() => import("@/routes/inbox"), "InboxPage");
+const MemoryPage = lazyRouteComponent(() => import("@/routes/memory"), "MemoryPage");
 const NewSessionPage = lazyRouteComponent(() => import("@/routes/new-session"), "NewSessionPage");
 const PmPage = lazyRouteComponent(() => import("@/routes/pm"), "PmPage");
 const ProjectPage = lazyRouteComponent(() => import("@/routes/project"), "ProjectPage");
@@ -273,6 +274,32 @@ const visionRoute = createRoute({
   }),
 });
 
+/** `?file=` names the open memory file (`memoryKey`). */
+const memorySearch = (s: Record<string, unknown>): { file?: string } =>
+  typeof s.file === "string" ? { file: s.file } : {};
+
+const projectMemoryRoute = createRoute({
+  getParentRoute: () => shell,
+  path: "/projects/$projectId/memory",
+  validateSearch: memorySearch,
+  component: withPage(MemoryPage, function ProjectMemory() {
+    const { projectId } = projectMemoryRoute.useParams();
+    const { file } = projectMemoryRoute.useSearch();
+    return <MemoryPage key={projectId} projectId={projectId} file={file} />;
+  }),
+});
+
+/** The global memory files, for when there is no project to show them with. */
+const memoryRoute = createRoute({
+  getParentRoute: () => shell,
+  path: "/memory",
+  validateSearch: memorySearch,
+  component: withPage(MemoryPage, function GlobalMemory() {
+    const { file } = memoryRoute.useSearch();
+    return <MemoryPage projectId={null} file={file} />;
+  }),
+});
+
 const settingsSectionRoute = createRoute({
   getParentRoute: () => shell,
   path: "/settings/$section",
@@ -285,13 +312,32 @@ const settingsSectionRoute = createRoute({
 const agentsRoute = createRoute({
   getParentRoute: () => shell,
   path: "/agents",
-  validateSearch: (s: Record<string, unknown>): { tab?: AgentTab; project?: string } => ({
-    tab: AGENT_TABS.some((t) => t.id === s.tab) ? (s.tab as AgentTab) : undefined,
+  // `memory` is the old Memory tab's value: memory has its own page per project now, and
+  // old links (bookmarks, the desktop app's history) land there.
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): { tab?: AgentTab | "memory"; project?: string } => ({
+    tab:
+      s.tab === "memory" || AGENT_TABS.some((t) => t.id === s.tab)
+        ? (s.tab as AgentTab | "memory")
+        : undefined,
     project: typeof s.project === "string" ? s.project : undefined,
   }),
+  beforeLoad: ({ search }) => {
+    if (search.tab !== "memory") return;
+    throw search.project && search.project !== "global"
+      ? redirect({
+          to: "/projects/$projectId/memory",
+          params: { projectId: search.project },
+          replace: true,
+        })
+      : redirect({ to: "/memory", replace: true });
+  },
   component: withPage(AgentsPage, function Agents() {
     const { tab, project } = agentsRoute.useSearch();
-    return <AgentsPage tab={tab ?? "memory"} projectId={project ?? null} />;
+    return (
+      <AgentsPage tab={!tab || tab === "memory" ? "skills" : tab} projectId={project ?? null} />
+    );
   }),
 });
 
@@ -333,6 +379,8 @@ const routeTree = rootRoute.addChildren([
     automationRoute,
     factoryItemRoute,
     visionRoute,
+    projectMemoryRoute,
+    memoryRoute,
     createRoute({
       getParentRoute: () => shell,
       path: "/settings",

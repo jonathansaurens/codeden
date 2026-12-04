@@ -62,13 +62,21 @@ export interface ResolvedLocation {
 
 /**
  * Read, write, create and delete agent-config files (§12.4) in their native locations.
- * Paths are validated against the known locations of each provider and kept inside their
- * root (symlinks included). Every overwrite or delete is backed up first; writes are atomic.
+ * Paths are validated against the known locations of each provider (or must be a Markdown
+ * file a memory file references) and kept inside their root (symlinks included). Every overwrite or delete is backed up first; writes are atomic.
  */
 export class AgentConfigFiles {
   constructor(
     private readonly rootDir: (locator: AgentConfigLocator) => string,
     private readonly backupDir: string,
+    /**
+     * True for a Markdown file a memory file imports or links to (`references.ts`), which may
+     * be opened although it isn't a known agent-config location.
+     */
+    private readonly isReferenced: (
+      locator: AgentConfigLocator,
+      absolutePath: string,
+    ) => boolean = () => false,
   ) {}
 
   /** Validate a locator and resolve it to an absolute path. */
@@ -82,7 +90,8 @@ export class AgentConfigFiles {
     }
     const ok = opts.folder
       ? locator.root !== "auto_memory" && SKILL_FOLDER.test(relativePath)
-      : ALLOWED[locator.root].some((re) => re.test(relativePath));
+      : ALLOWED[locator.root].some((re) => re.test(relativePath)) ||
+        (/\.(md|markdown)$/i.test(relativePath) && this.isReferenced(locator, absolutePath));
     if (!ok)
       throw forbidden(`Not an agent configuration file: ${relativePath}`, "path_not_allowed");
     return { locator: { ...locator, path: relativePath }, absolutePath, relativePath };

@@ -39,6 +39,7 @@ function w(id: string, n: number, patch: Partial<FactoryWorkItem>): FactoryWorkI
     source: "issue",
     specApproval: null,
     attempts: 0,
+    agentReview: null,
     reason: "The builder session stopped without a pull request",
     note: null,
     failureKind: "checks",
@@ -144,7 +145,7 @@ describe("the Factory view's needs-you lane (#265)", () => {
     const p = viewPipeline(variants, asking, NOW);
     expect(p.needsYou.map((c) => [c.item.id, c.need?.kind, c.need?.label])).toEqual([
       ["escalated", "merge", "Review and merge PR #11"],
-      ["rounds", "retry", "Retry: stopped after 3 review rounds"],
+      ["rounds", "retry", "Retry: stopped after 3 revise rounds"],
       ["no-pr", "retry_or_dismiss", "Retry or dismiss: stopped without a pull request"],
       ["asking", "answer", "Answer the agent's question"],
       ["spec", "approve_spec", "Approve the spec"],

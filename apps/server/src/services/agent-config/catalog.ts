@@ -1,4 +1,5 @@
-import { basename, join } from "node:path";
+import { statSync } from "node:fs";
+import { basename, join, resolve } from "node:path";
 import type { AgentConfigFile } from "@codeden/contracts";
 import { isInside } from "../files/path-guard";
 import {
@@ -12,6 +13,7 @@ import {
   subagentsIn,
 } from "./discovery";
 import { ancestors, dirsFromRootTo } from "./paths";
+import { withReferences } from "./references";
 
 /**
  * Where each provider keeps its native files (§12.4), as lists of `AgentConfigFile`s.
@@ -114,7 +116,13 @@ export function listAutoMemory(p: ProjectRef): AgentConfigFile[] {
   ];
 }
 
-/** A project's Codex files: root and nested AGENTS.md, skills, agents. */
+/** `AGENTS.md` itself (not Codex's `AGENTS.override.md`): the file coding agents share. */
+const isAgentsMd = (path: string) => basename(path).toLowerCase() === "agents.md";
+
+/**
+ * A project's Codex files: root and nested AGENTS.md, skills, agents. `AGENTS.md` is marked
+ * `shared`: every coding agent reads it, Claude Code included where no CLAUDE.md applies.
+ */
 export function listCodexProject(p: ProjectRef): AgentConfigFile[] {
   const r = projectRoot(p);
   const nested = nestedMemoryFiles(p.path).filter((f) =>
@@ -125,13 +133,21 @@ export function listCodexProject(p: ProjectRef): AgentConfigFile[] {
       provider: "codex",
       kind: "memory",
       scope: "project",
+      shared: true,
     }),
     ...existing(r, join(p.path, "AGENTS.override.md"), {
       provider: "codex",
       kind: "memory",
       scope: "project",
     }),
-    ...nested.map((f) => fileEntry(r, f, { provider: "codex", kind: "memory", scope: "project" })),
+    ...nested.map((f) =>
+      fileEntry(r, f, {
+        provider: "codex",
+        kind: "memory",
+        scope: "project",
+        shared: isAgentsMd(f),
+      }),
+    ),
     ...skillsIn(r, join(p.path, ".agents", "skills"), "codex", "project").map((s) => s.file),
     ...subagentsIn(r, join(p.path, ".codex", "agents"), "codex", "project"),
   ];
@@ -183,8 +199,10 @@ function unique<T>(items: T[], key: (item: T) => string): T[] {
 /**
  * What Claude Code loads at session start from `cwd`: user CLAUDE.md and rules, then CLAUDE.md,
  * `.claude/CLAUDE.md`, CLAUDE.local.md and `.claude/rules` in every ancestor (broadest first),
- * the auto-memory index, user and project skills and subagents (project ones from `cwd` up to
- * the repo root).
+ * or each ancestor's AGENTS.md when none of them has a CLAUDE.md or CLAUDE.local.md, the
+ * auto-memory index, the files those import (`@path`, up to four hops), and user and project
+ * skills and subagents (project ones from `cwd` up to the repo root). The "Project
+ * instructions" setting that changes the AGENTS.md rule isn't read.
  */
 export function loadedClaude(
   home: string,
@@ -195,6 +213,7 @@ export function loadedClaude(
   const h = homeRoot(home);
   const r: ConfigRoot = project ? projectRoot(project) : { root: "home", dir: home };
   const dirs = ancestors(cwd).reverse();
+  const agentsMdOnly = !hasClaudeMd(dirs, home);
   const memory: AgentConfigFile[] = [
     ...existing(h, join(home, ".claude", "CLAUDE.md"), {
       provider: "claude",
@@ -207,6 +226,16 @@ export function loadedClaude(
   ];
   for (const dir of dirs) {
     const root = rootFor(dir, h, r);
+    if (agentsMdOnly) {
+      memory.push(
+        ...existing(root, join(dir, "AGENTS.md"), {
+          provider: "claude",
+          kind: "memory",
+          scope: "project",
+          shared: true,
+        }),
+      );
+    }
     for (const name of ["CLAUDE.md", join(".claude", "CLAUDE.md")]) {
       memory.push(
         ...existing(root, join(dir, name), {
@@ -249,11 +278,40 @@ export function loadedClaude(
       subagentsIn(rootFor(d, h, r), join(d, ".claude", "agents"), "claude", "project"),
     ),
   ];
+  const imported = withReferences(
+    unique(memory, (f) => f.absolutePath),
+    { home, project },
+    {
+      via: "import",
+    },
+  );
   return {
-    memory: unique(memory, (f) => f.absolutePath),
+    memory: unique(imported, (f) => f.absolutePath),
     skills: unique(skills, (s) => s.file.absolutePath),
     subagents: unique(subagents, (f) => f.absolutePath),
   };
+}
+
+/**
+ * True when one of `dirs` has a CLAUDE.md, `.claude/CLAUDE.md` or CLAUDE.local.md, which keeps
+ * Claude Code from reading AGENTS.md. The user's own `~/.claude/CLAUDE.md` doesn't count.
+ */
+export function hasClaudeMd(dirs: string[], home: string): boolean {
+  const userMemory = resolve(home, ".claude", "CLAUDE.md").toLowerCase();
+  return dirs.some((dir) =>
+    ["CLAUDE.md", join(".claude", "CLAUDE.md"), "CLAUDE.local.md"].some((name) => {
+      const path = join(dir, name);
+      return resolve(path).toLowerCase() !== userMemory && isFile(path);
+    }),
+  );
+}
+
+function isFile(path: string): boolean {
+  try {
+    return statSync(path).isFile();
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -271,7 +329,13 @@ export function loadedCodex(
   const r: ConfigRoot = project ? projectRoot(project) : h;
   const first = (root: ConfigRoot, dir: string, scope: AgentConfigFile["scope"]) => {
     for (const name of ["AGENTS.override.md", "AGENTS.md"]) {
-      const found = existing(root, join(dir, name), { provider: "codex", kind: "memory", scope });
+      const shared = scope === "project" && name === "AGENTS.md";
+      const found = existing(root, join(dir, name), {
+        provider: "codex",
+        kind: "memory",
+        scope,
+        shared,
+      });
       if (found.length) return found;
     }
     return [];

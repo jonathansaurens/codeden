@@ -33,6 +33,12 @@ export type AutonomyMode = z.infer<typeof AutonomyMode>;
 /** Default location of a project's vision file, relative to the repo root. */
 export const DEFAULT_VISION_PATH = ".codeden/VISION.md";
 
+/**
+ * The vision file people may keep at the project root instead (matched in any case: `vision.md`
+ * too). Used when `Project.visionPath` is missing; that file wins when both exist.
+ */
+export const ROOT_VISION_FILE = "VISION.md";
+
 /** A GitHub login as typed by a person: trimmed, without a leading `@`. */
 const GithubLogin = z
   .string()

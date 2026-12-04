@@ -6,6 +6,28 @@ All notable changes to CodeDen are documented here. The format follows [Keep a C
 
 The notes for the next release are in [`changes/`](changes/README.md), one file per change. The release moves them into a version section here.
 
+## [0.7.13] - 2026-12-04
+
+### Added
+
+- **Turn the factory's agent review off.** The software and dark factory settings have a **Review pull requests** switch, on by default. Off, or with **Review rounds** at 0 (the same thing), the builder's pull request goes straight to the merge checks without an agent review: the Review check says "Review disabled in settings", while CI and the automatic checks (size, tests, protected areas, your audit command, PRs open at most) still apply, failed checks still get their fix rounds, and work from an untrusted author still waits for you. Work already in review finishes its review. While reviews are off, the pipeline diagram greys out Review fix and Review feature and their Revise loops ("Reviews have been disabled in the settings."), and so does the Factory view's Reviewing heading.
+- **Review rounds and fix rounds are separate settings.** **Revise rounds** became **Review rounds** (how many times the reviewer may review a pull request, default 3) and **Fix rounds** (revise rounds for failed CI or merge checks, default 2). Existing projects keep reviews on and revise exactly as before.
+- **Time per step in the factory.** A new Time per step card beside the scorecard shows where each pipeline's time goes, from waiting for an agent through reproduce or analyze, implement, review, revise rounds and waiting for CI to the merge. Each step has its total, average and median time per item and how many items went through it, as elapsed time and as the time the agents were working, over the last 7 or 30 days or all time. An item's page breaks its own time down the same way. History recorded before this release is included.
+
+## [0.7.12] - 2026-11-30
+
+### Added
+
+- **A `VISION.md` at the project root counts as the factory's vision.** The software and dark factory now use a `VISION.md` (any case) you keep at the project root when `.codeden/VISION.md` is missing, and the Vision page edits that file. `.codeden/VISION.md` still wins when both exist. The root file is protected like the other: factory pull requests that touch it go to you, and agents ask before writing it outside Full.
+
+## [0.7.11] - 2026-11-29
+
+### Changed
+
+- **Memory has moved to each project.** A **Memory** row under every project in the sidebar (and a button on the project's home and in the command palette) opens its memory as a tree: your global files, then the project's own and each subfolder's, then Claude Code's auto memory. The Agents page keeps skills, subagents, MCP servers and hooks, and old links to its Memory tab land on the new page.
+- **AGENTS.md is no longer filed under Codex.** It's marked **All agents**, since every coding agent reads it, Claude Code included where no CLAUDE.md applies. Session details → **What's loaded** now lists a Claude session's AGENTS.md in that case.
+- **Files a memory file references show under it.** `@path` imports (marked **imported**) and Markdown links to local `.md` files (marked **linked**) are nested under the file that points at them, four levels deep, and open in the editor like any memory file. What's loaded lists the files a Claude session's memory imports.
+
 ## [0.7.10] - 2026-11-25
 
 ### Changed

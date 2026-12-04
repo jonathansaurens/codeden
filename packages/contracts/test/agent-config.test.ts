@@ -39,6 +39,18 @@ const file = {
 describe("agent configuration contracts", () => {
   it("round-trips files, MCP specs and the loaded view", () => {
     roundTrip(AgentConfigFile, file);
+    roundTrip(AgentConfigFile, {
+      ...file,
+      path: "AGENTS.md",
+      name: "AGENTS.md",
+      provider: "codex",
+      shared: true,
+      references: [
+        { root: "project", projectId: "p1", path: "docs/DESIGN.md", via: "link" },
+        { root: "home", path: ".claude/notes.md", via: "import" },
+      ],
+    });
+    roundTrip(AgentConfigFile, { ...file, kind: "reference", path: "docs/DESIGN.md" });
     roundTrip(McpServerSpec, { type: "stdio", command: "npx", args: ["-y", "x"], env: { A: "1" } });
     roundTrip(McpServerSpec, {
       type: "http",

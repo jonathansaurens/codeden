@@ -1,4 +1,9 @@
-import type { FactoryLimits, FactoryLoop, Project } from "@codeden/contracts";
+import {
+  type FactoryLimits,
+  type FactoryLoop,
+  type Project,
+  ROOT_VISION_FILE,
+} from "@codeden/contracts";
 import { badRequest, conflict } from "../errors";
 import type { FactoryContext } from "./context";
 import { hasBudget } from "./policy";
@@ -20,7 +25,10 @@ export function assertCanEnter(
     throw conflict("The software and dark factory need a GitHub project", "not_a_github_project");
   }
   if (!readVision(project).exists) {
-    throw conflict(`Write the project vision (${project.visionPath}) first`, "vision_required");
+    throw conflict(
+      `Write the project vision (${project.visionPath}, or ${ROOT_VISION_FILE} at the project root) first`,
+      "vision_required",
+    );
   }
   if (!opts.limitsSent && !opts.wasFactory) {
     throw badRequest("Set the factory limits when switching to this mode", "limits_required");

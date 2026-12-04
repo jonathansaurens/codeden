@@ -2,10 +2,10 @@ import type { AgentConfigScope, LoadedHooks, Session } from "@codeden/contracts"
 import { EditorView } from "@codemirror/view";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { SkillsView, SubagentsView } from "@/components/agents/config-views";
 import { formToHandler } from "@/components/agents/hook-form";
 import { HooksList } from "@/components/agents/hooks-list";
 import { McpServers } from "@/components/agents/mcp-servers";
-import { MemoryEditor, SkillsView } from "@/components/agents/memory-editor";
 import { PatchView } from "@/components/agents/patch-dialog";
 import { LoadedConfig } from "@/components/workbench/loaded-config";
 import { createMockClient } from "@/lib/api/mock";
@@ -197,8 +197,8 @@ describe("ConfigFilesView on a phone", () => {
           dispatchEvent: () => false,
         }) as MediaQueryList,
     );
-    renderWithClient(<MemoryEditor projectId="p-storefront" />, createMockClient());
-    const rowName = /^\.claude\/rules\/testing\.md/;
+    renderWithClient(<SubagentsView projectId="p-storefront" />, createMockClient());
+    const rowName = /^code-reviewer/;
     // The list comes first: no file is open.
     const row = await screen.findByRole("button", { name: rowName });
     expect(screen.queryByRole("button", { name: "Back to files" })).toBeNull();

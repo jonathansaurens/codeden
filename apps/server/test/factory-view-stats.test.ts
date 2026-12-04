@@ -35,6 +35,7 @@ const base: FactoryItem = {
   reviewerProvider: null,
   reviewerNote: null,
   review: null,
+  agentReview: null,
   lessonsNote: null,
   followUps: [],
   spotCheck: null,

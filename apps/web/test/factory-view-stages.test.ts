@@ -50,6 +50,7 @@ function w(id: string, n: number, patch: Partial<FactoryWorkItem>): FactoryWorkI
     source: "issue",
     specApproval: null,
     attempts: 0,
+    agentReview: null,
     reason: null,
     note: null,
     failureKind: null,

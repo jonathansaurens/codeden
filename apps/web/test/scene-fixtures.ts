@@ -38,6 +38,7 @@ export function w(id: string, n: number, patch: Partial<FactoryWorkItem>): Facto
     source: "issue",
     specApproval: null,
     attempts: 0,
+    agentReview: null,
     reason: null,
     note: null,
     failureKind: null,

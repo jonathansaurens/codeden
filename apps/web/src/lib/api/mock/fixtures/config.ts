@@ -40,13 +40,19 @@ function file(
 /** Discovered agent-config files of the mock world (`GET /api/agent-config/files`). */
 export const configFiles: AgentConfigFile[] = [
   file("claude", "memory", "user", "home", ".claude/CLAUDE.md"),
-  file("claude", "memory", "project", "project", "CLAUDE.md"),
+  file("claude", "memory", "project", "project", "CLAUDE.md", {
+    references: [
+      { root: "project", projectId: PROJECT, path: "AGENTS.md", via: "import" },
+      { root: "project", projectId: PROJECT, path: "docs/architecture.md", via: "link" },
+    ],
+  }),
+  file("claude", "reference", "project", "project", "docs/architecture.md"),
   file("claude", "memory", "local", "project", "CLAUDE.local.md", { exists: false }),
   file("claude", "rule", "project", "project", ".claude/rules/testing.md"),
   file("claude", "rule", "project", "project", ".claude/rules/ui.md"),
   file("codex", "memory", "user", "home", ".codex/AGENTS.md"),
-  file("codex", "memory", "project", "project", "AGENTS.md"),
-  file("codex", "memory", "project", "project", "src/checkout/AGENTS.md", { onDemand: true }),
+  file("codex", "memory", "project", "project", "AGENTS.md", { shared: true }),
+  file("codex", "memory", "project", "project", "src/checkout/AGENTS.md", { shared: true }),
   file("claude", "skill", "user", "home", ".claude/skills/frontend-design/SKILL.md", {
     name: "frontend-design",
     description: "Distinctive, production-grade UI work with a design system",
@@ -72,7 +78,9 @@ export const configFiles: AgentConfigFile[] = [
 export const configContents: Record<string, string> = {
   "CLAUDE.md": `# Storefront
 
-React 19 + Vite storefront for Hearth & Co.
+@AGENTS.md
+
+React 19 + Vite storefront for Hearth & Co. How it fits together: [architecture](docs/architecture.md).
 
 ## Commands
 - \`pnpm dev\` — app on http://localhost:5173
@@ -95,10 +103,15 @@ Changes under \`src/payments/\` and \`migrations/\` always need a human review.
 `,
   "AGENTS.md": `# Agent guide
 
-See CLAUDE.md for commands. Additional notes for Codex sessions:
+Every coding agent reads this file. Claude Code gets it through the import in CLAUDE.md.
 
 - Run \`pnpm typecheck && pnpm lint\` before finishing.
 - Open draft PRs early and link the issue with \`Fixes #N\`.
+`,
+  "docs/architecture.md": `# Architecture
+
+- \`src/catalog/\`: product listing and search, server-rendered.
+- \`src/checkout/\`: cart and payment; prices come from the API, never the client.
 `,
 };
 

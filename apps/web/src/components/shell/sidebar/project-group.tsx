@@ -1,7 +1,7 @@
 import type { Project, Session } from "@codeden/contracts";
 import type { DraggableAttributes, DraggableSyntheticListeners } from "@dnd-kit/core";
 import { Link } from "@tanstack/react-router";
-import { Archive, Bot, ChevronRight, GripVertical, House, Plus } from "lucide-react";
+import { Archive, Bot, Brain, ChevronRight, GripVertical, House, Plus } from "lucide-react";
 import { type CSSProperties, useState } from "react";
 import { StatusDot } from "@/components/common/status-dot";
 import { statusTone } from "@/lib/format";
@@ -55,7 +55,7 @@ export interface ProjectDrag {
 }
 
 /**
- * One project in the sidebar: header, PM, sessions, automations and archived sessions. The
+ * One project in the sidebar: header, PM, memory, sessions, automations and archived sessions. The
  * header row drags after a few pixels (so clicks still expand and open), a grip in the gutter
  * starts a keyboard move, and its row menu pins, unpins, moves and archives the project.
  */
@@ -188,6 +188,15 @@ export function ProjectGroup({
               PM
             </span>
             {pm && <StatusDot status={pm.status} />}
+          </NavRow>
+          <NavRow
+            href={`/projects/${project.id}/memory`}
+            link={{ to: "/projects/$projectId/memory", params: { projectId: project.id } }}
+            className={cn(childRow, "h-7 text-xs text-muted-foreground")}
+            title="Instruction files agents read in this project (AGENTS.md, CLAUDE.md, …)"
+          >
+            <Brain className="size-3.5 shrink-0" />
+            <span className="flex-1 truncate">Memory</span>
           </NavRow>
           {visible.map((s) => (
             <SessionRow key={s.id} session={s} />

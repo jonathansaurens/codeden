@@ -3,6 +3,7 @@ import {
   type FactoryLimits,
   isFactoryMode,
   type Project,
+  ROOT_VISION_FILE,
 } from "@codeden/contracts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -173,6 +174,10 @@ export function AutonomyDialog({
                   <code className="font-mono text-3xs text-muted-foreground">
                     {project.visionPath}
                   </code>{" "}
+                  <span className="text-muted-foreground">
+                    (or <code className="font-mono text-3xs">{ROOT_VISION_FILE}</code> at the
+                    project root)
+                  </span>{" "}
                   {!visionOk && (
                     <Link
                       to="/projects/$projectId/vision"

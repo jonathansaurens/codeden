@@ -58,6 +58,7 @@ export function workItem(
     source: i.source,
     specApproval: i.specApproval?.state ?? null,
     attempts: i.attempts,
+    agentReview: i.agentReview,
     reason: i.reason,
     note: i.note,
     failureKind: i.failureKind,

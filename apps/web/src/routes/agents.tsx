@@ -1,8 +1,8 @@
 import { useNavigate } from "@tanstack/react-router";
 import { SlidersHorizontal } from "lucide-react";
+import { SkillsView, SubagentsView } from "@/components/agents/config-views";
 import { HooksList } from "@/components/agents/hooks-list";
 import { McpServers } from "@/components/agents/mcp-servers";
-import { MemoryEditor, SkillsView, SubagentsView } from "@/components/agents/memory-editor";
 import {
   Select,
   SelectContent,
@@ -25,7 +25,10 @@ function revealTab(el: HTMLButtonElement | null) {
   el?.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
-/** Agent configuration (§12.4): each provider's native files, edited in place. */
+/**
+ * Agent configuration (§12.4): each provider's skills, subagents, MCP servers and hooks, edited
+ * in place. Memory files have a page of their own per project (`routes/memory.tsx`).
+ */
 export function AgentsPage({ tab, projectId }: { tab: AgentTab; projectId: string | null }) {
   const navigate = useNavigate();
   const projects = useSnapshotData((s) => s.projects, []);
@@ -86,7 +89,6 @@ export function AgentsPage({ tab, projectId }: { tab: AgentTab; projectId: strin
             </button>
           ))}
         </div>
-        {tab === "memory" && <MemoryEditor projectId={scope} />}
         {tab === "skills" && <SkillsView projectId={scope} />}
         {tab === "subagents" && <SubagentsView projectId={scope} />}
         {tab === "mcp" && (

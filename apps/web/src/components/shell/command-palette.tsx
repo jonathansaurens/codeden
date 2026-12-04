@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "@tanstack/react-router";
 import {
   ArrowRightLeft,
   Bot,
+  Brain,
   FolderPlus,
   GitFork,
   Inbox,
@@ -174,9 +175,15 @@ export function CommandPalette() {
   const toggleTheme = useThemeStore((s) => s.toggle);
   // The session page that's open, if any: "Make an automation from this session…" and "Fork this
   // session" act on it.
-  const { sessionId } = useParams({ strict: false }) as { sessionId?: string };
+  const { sessionId, projectId } = useParams({ strict: false }) as {
+    sessionId?: string;
+    projectId?: string;
+  };
   const current = sessionId ? data?.sessions.find((s) => s.id === sessionId) : undefined;
   const automationSource = current && canMakeAutomation(current) ? current : undefined;
+  // "Memory" opens the project on screen (a project page, or the open session's), else the first.
+  const memoryProject =
+    data?.projects.find((p) => p.id === (projectId ?? current?.projectId)) ?? data?.projects[0];
 
   const run = (fn: () => void) => () => {
     setOpen(false);
@@ -335,9 +342,26 @@ export function CommandPalette() {
               onSelect={run(() => useUiStore.getState().setShortcutsOpen(true))}
             />
             <Row
+              icon={<Brain />}
+              label="Memory"
+              hint={
+                memoryProject
+                  ? `${memoryProject.name}: AGENTS.md, CLAUDE.md…`
+                  : "AGENTS.md, CLAUDE.md…"
+              }
+              onSelect={run(() =>
+                memoryProject
+                  ? navigate({
+                      to: "/projects/$projectId/memory",
+                      params: { projectId: memoryProject.id },
+                    })
+                  : navigate({ to: "/memory" }),
+              )}
+            />
+            <Row
               icon={<SlidersHorizontal />}
               label="Agent configuration"
-              hint="Memory, skills, subagents, MCP"
+              hint="Skills, subagents, MCP, hooks"
               onSelect={run(() => navigate({ to: "/agents" }))}
             />
             <Row

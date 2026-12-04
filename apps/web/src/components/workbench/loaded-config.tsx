@@ -76,13 +76,19 @@ export function LoadedConfig({ session }: { session: Session }) {
         <h3 className="text-2xs font-medium tracking-wider text-muted-foreground uppercase">
           What's loaded
         </h3>
-        <Link
-          to="/agents"
-          search={{ tab: "memory", project }}
-          className="text-3xs text-muted-foreground hover:text-foreground"
-        >
-          Edit configuration
-        </Link>
+        {session.projectId ? (
+          <Link
+            to="/projects/$projectId/memory"
+            params={{ projectId: session.projectId }}
+            className="text-3xs text-muted-foreground hover:text-foreground"
+          >
+            Edit memory
+          </Link>
+        ) : (
+          <Link to="/memory" className="text-3xs text-muted-foreground hover:text-foreground">
+            Edit memory
+          </Link>
+        )}
       </div>
       {loaded.error && (
         <p className="text-2xs text-status-failed">{(loaded.error as Error).message}</p>

@@ -58,7 +58,7 @@ describe("factory settings in the autonomy dialog", () => {
     fireEvent.blur(backlog);
     expect(backlog.value).toBe("0");
     expect(screen.getByText("The least is 0.")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Revise rounds"), { target: { value: "4" } });
+    fireEvent.change(screen.getByLabelText("Fix rounds"), { target: { value: "4" } });
     fireEvent.change(screen.getByLabelText("Watch main CI (minutes)"), { target: { value: "45" } });
     fireEvent.change(screen.getByLabelText("When the reviewer's provider is unavailable"), {
       target: { value: "wait" },
@@ -83,6 +83,46 @@ describe("factory settings in the autonomy dialog", () => {
     // Knobs the editor doesn't show aren't sent, so the server keeps what it has.
     expect(tuning).not.toHaveProperty("areas");
     expect(tuning).not.toHaveProperty("idleGraceMin");
+    success.mockRestore();
+  });
+
+  it("turns reviews off with the switch or 0 review rounds, keeping the fix rounds", async () => {
+    const success = vi.spyOn(toast, "success").mockImplementation(() => "t");
+    const client = createMockClient();
+    const setMode = vi.spyOn(client.factory, "setMode");
+    renderWithClient(<AutonomyDialog project={storefront} open onOpenChange={() => {}} />, client, {
+      withRouter: true,
+    });
+
+    const rounds = (await screen.findByLabelText("Review rounds")) as HTMLInputElement;
+    await waitFor(() => expect(rounds.value).toBe("3"));
+    const toggle = screen.getByRole("switch", { name: "Review pull requests" });
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    // 0 rounds switches reviews off, and the rounds can't be edited until they're back on.
+    fireEvent.change(rounds, { target: { value: "0" } });
+    fireEvent.blur(rounds);
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    expect(rounds.disabled).toBe(true);
+    expect(screen.getByText(/go to the merge checks without an agent review/)).toBeTruthy();
+    // Back on: the default rounds come back.
+    fireEvent.click(toggle);
+    expect(rounds.value).toBe("3");
+    expect(rounds.disabled).toBe(false);
+    // Off with the switch keeps the rounds, greyed out.
+    fireEvent.change(rounds, { target: { value: "2" } });
+    fireEvent.blur(rounds);
+    fireEvent.click(toggle);
+    expect(rounds.disabled).toBe(true);
+    expect(rounds.value).toBe("2");
+    fireEvent.change(screen.getByLabelText("Fix rounds"), { target: { value: "3" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+
+    await waitFor(() => expect(setMode).toHaveBeenCalled());
+    expect(setMode.mock.calls[0]?.[1].tuning).toMatchObject({
+      reviews: false,
+      maxReviewRounds: 2,
+      maxFixAttempts: 3,
+    });
     success.mockRestore();
   });
 

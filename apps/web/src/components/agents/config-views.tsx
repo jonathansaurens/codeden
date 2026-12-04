@@ -1,17 +1,6 @@
 import { ConfigFilesView } from "./config-files-view";
 import { useSkillSwitches } from "./skill-switches";
 
-/** Memory files of every provider (CLAUDE.md, rules, auto memory, AGENTS.md), edited in place. */
-export function MemoryEditor({ projectId }: { projectId: string | null }) {
-  return (
-    <ConfigFilesView
-      projectId={projectId}
-      kinds={["memory", "rule", "auto_memory"]}
-      emptyText="No memory files found."
-    />
-  );
-}
-
 /**
  * Each provider's user and project skill folders (`<name>/SKILL.md`), each with a switch that
  * writes its provider's own setting.
