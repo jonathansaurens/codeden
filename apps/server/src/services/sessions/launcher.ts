@@ -67,6 +67,8 @@ export interface LauncherDeps extends RunnerDeps {
   sandboxes?: Pick<SandboxService, "wants" | "place" | "release">;
   /** The token saver settings (`Settings.tokenSaver`, #602); absent means off. */
   tokenSaver?: () => TokenSaverSettings;
+  /** `Settings.autonomy.fullLetsAgentDecide`, read at each start; absent means off. */
+  fullLetsAgentDecide?: () => boolean;
 }
 
 /**
@@ -438,6 +440,7 @@ export class SessionLauncher {
       mcpServers,
       ...(ownBranch(session) ? { ownBranch: ownBranch(session) } : {}),
       ...(project?.agentCiEnv === false ? { ciEnv: false } : {}),
+      ...(this.deps.fullLetsAgentDecide?.() ? { fullLetsAgentDecide: true } : {}),
     });
   }
 

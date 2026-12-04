@@ -102,6 +102,7 @@ export class OpenCodeSession implements ProviderSession {
         cwd: opts.cwd,
         extraRoots: opts.additionalDirectories,
         ...(opts.codedenHome ? { codedenHome: opts.codedenHome } : {}),
+        ...(opts.fullLetsAgentDecide ? { fullLetsAgentDecide: true } : {}),
         ...(opts.artifactsDir ? { artifactsDir: opts.artifactsDir } : {}),
         ...(opts.env ? { env: { ...process.env, ...opts.env } } : {}),
       },
