@@ -110,9 +110,9 @@ export const Settings = z.object({
        * Full lets the agent decide (§11.2): CodeDen stops judging commands at Full and leaves
        * that to the agent (Claude Code's own `auto` mode, Codex's sandbox). It still asks before
        * a credential is handed over. Off: Full also asks for writes outside the worktree and for
-       * anything in CodeDen's home.
+       * anything in CodeDen's home. CodeDen Fork turns it on by default.
        */
-      fullLetsAgentDecide: z.boolean().default(false),
+      fullLetsAgentDecide: z.boolean().default(true),
     })
     .prefault({}),
   providers: z
