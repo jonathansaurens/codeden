@@ -209,7 +209,14 @@ describe("app menu", () => {
     retryLoading: noop,
     quit: noop,
     zoom: noop,
-    servers: { list: [], open: () => {}, add: () => {}, manage: () => {} },
+    servers: {
+      list: [],
+      open: () => {},
+      add: () => {},
+      manage: () => {},
+      startWith: "last",
+      setStartWith: () => {},
+    },
   };
 
   it("has the standard edit, view and window menus on every OS", () => {

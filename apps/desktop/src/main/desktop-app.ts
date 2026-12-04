@@ -26,6 +26,7 @@ import { appMenuTemplate } from "./menu";
 import { loadAfterReady, waitForServer } from "./recovery";
 import { redactToken } from "./security";
 import { homeFiles, mayReconnect, serverHealthy } from "./server-plan";
+import { ServerChoice } from "./servers/choice";
 import { healthCheck } from "./servers/health";
 import { RemoteMonitor, type RemoteStatus } from "./servers/monitor";
 import { partitionFor, ServerStore } from "./servers/store";
@@ -87,6 +88,7 @@ export class DesktopApp {
   private browser!: NativeBrowserFeature;
   private monitor: ActivityMonitor | undefined;
   private store!: ServerStore;
+  private choice!: ServerChoice;
   private readonly remotes = new Map<string, Remote>();
   private localBadge = 0;
   private conn: Connection | undefined;
@@ -154,11 +156,14 @@ export class DesktopApp {
       check: healthCheck(net.fetch.bind(net) as typeof fetch),
       appVersion: app.getVersion(),
     });
+    this.choice = new ServerChoice(join(homeFiles(this.args.home).desktop, "server-choice.json"));
+    const known = (id: string) => this.store.get(id) !== undefined;
+    const atStart = this.args.hidden || openedAtLogin() ? null : this.choice.atStart(known);
     Menu.setApplicationMenu(Menu.buildFromTemplate(this.menu()));
     this.tray = new AppTray(
       this.asset(process.platform === "darwin" ? "trayTemplate.png" : "tray.png"),
       {
-        open: () => this.show(),
+        open: () => this.showCurrent(),
         openInbox: () => this.navigate("/inbox"),
         openServer: (id) => this.openServer(id),
         update: (command) => void this.runUpdate(command),
@@ -169,7 +174,7 @@ export class DesktopApp {
       preload: join(this.dist, "preload.cjs"),
       icon: this.asset("icon.png"),
       stateFile: join(homeFiles(this.args.home).desktop, "window-state.json"),
-      show: !this.args.hidden && !openedAtLogin(),
+      show: atStart === LOCAL_SERVER_ID,
       hideOnClose: () => this.status.settings?.desktop.closeToTray ?? true,
       quit: () => this.quit("window"),
       onRendererGone: (details, retry) => {
@@ -203,7 +208,10 @@ export class DesktopApp {
         remove: (id) => this.removeServer(id),
       },
     });
+    this.window.window.on("focus", () => this.choice.used(LOCAL_SERVER_ID));
     this.exposeForTests();
+    // A server chosen to open at start shows at once, while This Mac's server starts.
+    if (atStart && atStart !== LOCAL_SERVER_ID) this.openServer(atStart);
     await this.open();
     // Saved servers load in the background, so their notifications and counts work from launch.
     for (const server of this.store.list().filter((x) => x.url)) this.startRemote(server.id, false);
@@ -319,10 +327,15 @@ export class DesktopApp {
     this.window?.show();
   }
 
+  /** Bring back the window used last: This Mac's or a server's (`ServerChoice`). */
+  showCurrent(): void {
+    this.openServer(this.choice.current((id) => this.store.get(id) !== undefined));
+  }
+
   /** A second launch (or a `codeden://` link on Windows and Linux) focuses this instance. */
   secondInstance(args: LaunchArgs): void {
     if (args.deepLink) this.openLink(args.deepLink);
-    else if (!args.hidden) this.show();
+    else if (!args.hidden) this.showCurrent();
   }
 
   openLink(url: string): void {
@@ -569,6 +582,7 @@ export class DesktopApp {
       fetch: (url, init) => ses.fetch(url, init),
       onChange: () => this.refresh(),
     });
+    window.window.on("focus", () => this.choice.used(id));
     const remote: Remote = { id, window, monitor, loadFailed: false, uiBadge: 0 };
     this.remotes.set(id, remote);
     void this.loadRemote(remote, entry.url);
@@ -621,6 +635,7 @@ export class DesktopApp {
   /** Remove a server: its window, its poller and everything stored in its session. */
   private async removeServer(id: string): Promise<boolean> {
     if (!this.store.remove(id)) return false;
+    this.choice.forget(id);
     const remote = this.remotes.get(id);
     remote?.monitor.stop();
     remote?.window.destroy();
@@ -754,6 +769,11 @@ export class DesktopApp {
         open: (id) => this.openServer(id),
         add: () => this.manageServers(true),
         manage: () => this.manageServers(false),
+        startWith: this.choice.startWith,
+        setStartWith: (id) => {
+          this.choice.setStartWith(id);
+          Menu.setApplicationMenu(Menu.buildFromTemplate(this.menu()));
+        },
       },
     });
   }
@@ -771,6 +791,14 @@ export class DesktopApp {
       zoomFactor: () => this.window.zoomFactor,
       nativeViews: () => this.browser.browsers.views(),
       windowShot: () => windowShot(this.window.window),
+      serverWindows: () =>
+        this.windows().map(({ id, window }) => ({ id, visible: window.window.isVisible() })),
+      serverChoice: () => ({ startWith: this.choice.startWith, lastUsed: this.choice.lastUsed }),
+      /** What the system does when a server's window comes to the front. */
+      focusServer: (id: string) =>
+        this.windows()
+          .find((w) => w.id === id)
+          ?.window.window.emit("focus"),
     };
   }
 }
