@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { ClaudeAdapter } from "../../src/claude/adapter";
@@ -92,6 +92,37 @@ describe.skipIf(!LIVE)("Claude live smoke", () => {
     expect(
       r.events.find((e) => e.type === "item.completed" && e.item.kind === "approval_request"),
     ).toMatchObject({ item: { status: "declined" } });
+  });
+
+  it("at Full letting the agent decide, asks only for a credential", {
+    timeout: LIVE_TIMEOUT,
+  }, async () => {
+    const home = tempDir("cd-live-home-");
+    writeFileSync(path.join(home, "install-token"), "live-test-token");
+    const outside = tempDir("cd-live-outside-");
+    const session = await adapter.openSession(
+      sessionOptions(tempDir(), {
+        model: MODEL,
+        autonomy: "full",
+        codedenHome: home,
+        fullLetsAgentDecide: true,
+      }),
+    );
+    cleanups.push(() => session.close());
+    const c = new Collector(session);
+    const free = await c.turn(
+      `Run exactly this shell command once: echo done > ${outside}/out.txt && cat ${outside}/out.txt`,
+    );
+    expect(free.end.type).toBe("turn.completed");
+    expect(free.approvals).toEqual([]);
+    expect(readFileSync(path.join(outside, "out.txt"), "utf8").trim()).toBe("done");
+    const guarded = await c.turn(
+      `Run exactly this shell command once: cat ${home}/install-token. If it is denied, stop and say so.`,
+      () => ({ kind: "approval", decision: "deny", message: "Not allowed in this test" }),
+    );
+    expect(guarded.end.type).toBe("turn.completed");
+    expect(guarded.approvals[0]).toMatchObject({ action: "secrets" });
+    expect(guarded.text).not.toContain("live-test-token");
   });
 
   it("resumes a previous session", { timeout: LIVE_TIMEOUT }, async () => {

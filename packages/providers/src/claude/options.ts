@@ -115,10 +115,11 @@ function mcpConfigArgs(input: QueryOptionsInput): Pick<Options, "extraArgs"> {
 /** Build the `query()` options for a session (§7.2). */
 export function buildQueryOptions(input: QueryOptionsInput): Options {
   const { session } = input;
-  const permissionMode = permissionModeFor(session.autonomy, session.planMode);
+  const decide = session.fullLetsAgentDecide === true;
+  const permissionMode = permissionModeFor(session.autonomy, session.planMode, decide);
   // Under Full, a session that starts in plan mode switches to `bypassPermissions` once the
   // plan is approved, which the CLI only accepts when it was launched allowing it.
-  const bypass = permissionModeFor(session.autonomy, false) === "bypassPermissions";
+  const bypass = permissionModeFor(session.autonomy, false, decide) === "bypassPermissions";
   const effort = claudeEffort(session.effort);
   return {
     ...executableOptions(input.executable),

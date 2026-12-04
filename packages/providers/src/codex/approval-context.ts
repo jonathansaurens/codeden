@@ -36,7 +36,7 @@ export function approvedByPolicy(
   risk: RiskAssessment,
 ): boolean {
   const autonomy = ac.autonomy?.() ?? "supervised";
-  if (!levelAllows(autonomy, risk)) return false;
+  if (!levelAllows(autonomy, risk, ac.risk.fullLetsAgentDecide)) return false;
   ac.broker.record(ac.ctx(p.threadId, p.turnId), {
     ...item,
     status: "completed",

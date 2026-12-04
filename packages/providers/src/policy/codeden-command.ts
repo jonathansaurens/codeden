@@ -46,24 +46,27 @@ export function codedenCommand(
   const args = tokens.slice(1);
   for (const target of cmd.writes) {
     const access = DISCARD.test(target) ? undefined : codedenAccess(target, ctx);
-    if (access) return credentialsRisk(`Writes ${CODEDEN_WHAT[access]}: ${target}`);
+    if (access)
+      return credentialsRisk(`Writes ${CODEDEN_WHAT[access]}: ${target}`, access === "credentials");
   }
   for (const word of cmd.input ?? []) {
     const access = codedenAccess(word, ctx);
-    if (access) return credentialsRisk(`Passes ${CODEDEN_WHAT[access]}: ${word}`);
+    if (access)
+      return credentialsRisk(`Passes ${CODEDEN_WHAT[access]}: ${word}`, access === "credentials");
   }
   // A file PowerShell's variable syntax reads (`${C:\Users\me\.codeden\codeden.db}`).
   for (const item of cmd.reads ?? []) {
     const access = codedenAccess(item, feeds ? ctx : forReading(ctx));
-    if (access) return credentialsRisk(`Reads ${CODEDEN_WHAT[access]}: ${item}`);
+    if (access)
+      return credentialsRisk(`Reads ${CODEDEN_WHAT[access]}: ${item}`, access === "credentials");
   }
   if (CD.has(bin)) return undefined;
   const paths = pathsOf(cmd);
   const reads = (a: string) => touchesCodedenCredentials(a, ctx);
   const touched = secretArgument(bin, args, [], reads, paths);
-  if (touched) return credentialsRisk(`Accesses CodeDen's own credentials: ${touched}`);
+  if (touched) return credentialsRisk(`Accesses CodeDen's own credentials: ${touched}`, true);
   const through = reachesThroughFolder(bin, args, ctx, feeds, paths);
-  if (through) return credentialsRisk(`Reaches CodeDen's own credentials from ${through}`);
+  if (through) return credentialsRisk(`Reaches CodeDen's own credentials from ${through}`, true);
   const home = !feeds && onlyReads(bin, args) ? forReading(ctx) : ctx;
   const inHome = (a: string) => touchesCodedenHome(a, home);
   const opened = secretArgument(bin, args, [], inHome, paths);

@@ -1,5 +1,5 @@
 import type { ApprovalAction, AutonomyLevel } from "@codeden/contracts";
-import { asksAtEveryLevel, mostSevere, touchesCodeden } from "../policy/assessment";
+import { asksAtEveryLevel, asksAtFull, mostSevere, touchesCodeden } from "../policy/assessment";
 import { resolveAgainst } from "../policy/paths";
 import { readOnlyCommandDenial } from "../policy/read-only";
 import {
@@ -172,8 +172,13 @@ export class OpenCodePolicy {
       return ALLOW;
     }
     if (!risk.risky) return ALLOW;
+    if (this.autonomy === "full" && this.ctx.fullLetsAgentDecide) {
+      return asksAtFull(risk, true)
+        ? { kind: "ask", action: risk.action, reason: risk.reason }
+        : ALLOW;
+    }
     const always = alwaysRisky || asksAtEveryLevel(risk);
-    if (this.autonomy === "full" && risk.action !== "outside_worktree" && !always) return ALLOW;
+    if (this.autonomy === "full" && !always && !asksAtFull(risk)) return ALLOW;
     return { kind: "ask", action: risk.action, reason: risk.reason };
   }
 

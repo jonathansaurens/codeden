@@ -65,6 +65,7 @@ export function agentPermissionsRisk(owner: Owner, target: string): RiskAssessme
     action: "file_change",
     reason: `Changes ${owner}'s own permissions (${target}): what they allow runs without CodeDen asking`,
     always: true,
+    credential: true,
   };
 }
 

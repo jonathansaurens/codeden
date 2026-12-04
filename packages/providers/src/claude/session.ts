@@ -128,6 +128,7 @@ export class ClaudeSession implements ProviderSession {
         extraRoots: opts.additionalDirectories,
         ...(opts.ownBranch ? { ownBranch: opts.ownBranch } : {}),
         ...(opts.codedenHome ? { codedenHome: opts.codedenHome } : {}),
+        ...(opts.fullLetsAgentDecide ? { fullLetsAgentDecide: true } : {}),
         ...(opts.artifactsDir ? { artifactsDir: opts.artifactsDir } : {}),
         ...(opts.env ? { env: { ...process.env, ...opts.env } } : {}),
         notesRoots:
@@ -293,11 +294,12 @@ export class ClaudeSession implements ProviderSession {
   private async applyPermissionMode(): Promise<void> {
     const q = this.q;
     if (!q) return;
-    const mode = permissionModeFor(this.autonomy, this.planMode);
+    const mode = permissionModeFor(this.autonomy, this.planMode, this.opts.fullLetsAgentDecide);
     try {
       await q.setPermissionMode(mode);
     } catch (error) {
-      if (mode !== "bypassPermissions") throw error;
+      // `auto` is refused by an older CLI or an account without it; CodeDen's policy still asks.
+      if (mode !== "bypassPermissions" && mode !== "auto") throw error;
       await q.setPermissionMode("acceptEdits");
     }
   }
@@ -511,7 +513,7 @@ export class ClaudeSession implements ProviderSession {
     }
     const item = planApprovalItem(options.requestId ?? options.toolUseID, input);
     const response = await this.broker.request(ctx, item, options.signal);
-    const level = permissionModeFor(this.autonomy, false);
+    const level = permissionModeFor(this.autonomy, false, this.opts.fullLetsAgentDecide);
     const mode = level === "bypassPermissions" ? "acceptEdits" : level;
     const result = planDecision(input, response, mode);
     if (result.behavior === "allow") this.leavePlanMode(options.toolUseID);

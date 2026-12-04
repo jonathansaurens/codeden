@@ -1,5 +1,5 @@
 import type { ApprovalAction, AutonomyLevel, SessionOptions } from "@codeden/contracts";
-import { asksAtEveryLevel, mostSevere, touchesCodeden } from "../policy/assessment";
+import { asksAtEveryLevel, asksAtFull, mostSevere, touchesCodeden } from "../policy/assessment";
 import { readOnlyCommandDenial } from "../policy/read-only";
 import {
   classifyCommand,
@@ -29,6 +29,7 @@ export function policyFor(opts: SessionOptions): AcpPolicy {
       cwd: opts.cwd,
       extraRoots: opts.additionalDirectories,
       ...(opts.codedenHome ? { codedenHome: opts.codedenHome } : {}),
+      ...(opts.fullLetsAgentDecide ? { fullLetsAgentDecide: true } : {}),
       ...(opts.artifactsDir ? { artifactsDir: opts.artifactsDir } : {}),
       ...(opts.env ? { env: { ...process.env, ...opts.env } } : {}),
     },
@@ -215,8 +216,13 @@ export class AcpPolicy {
       return ALLOW;
     }
     if (!risk.risky) return ALLOW;
+    if (this.autonomy === "full" && this.ctx.fullLetsAgentDecide) {
+      return asksAtFull(risk, true)
+        ? { kind: "ask", action: risk.action, reason: risk.reason }
+        : ALLOW;
+    }
     const always = alwaysRisky || asksAtEveryLevel(risk);
-    if (this.autonomy === "full" && risk.action !== "outside_worktree" && !always) return ALLOW;
+    if (this.autonomy === "full" && !always && !asksAtFull(risk)) return ALLOW;
     return { kind: "ask", action: risk.action, reason: risk.reason };
   }
 
