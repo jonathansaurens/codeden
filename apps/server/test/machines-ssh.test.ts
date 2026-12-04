@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type RunningServer, type StartServerOptions, startServer } from "../src";
 import { runnerState } from "../src/db/schema";
 import { type Exec, runTool } from "../src/services/exec";
@@ -273,6 +273,15 @@ describe("a machine over ssh", () => {
       execution: { backend: "ssh", machine: "auto" },
     });
     expect(patched.status).toBe(200);
+    // The stand-in machine's runner measures this computer, and a test run on a busy computer
+    // (CPU at 95% or more) would make Automatic skip it: keep the live sample, but not that.
+    const capacity = server.services.machines?.capacity;
+    if (!capacity) throw new Error("no machine service");
+    const live = capacity.get.bind(capacity);
+    vi.spyOn(capacity, "get").mockImplementation(async (id, port) => {
+      const sample = await live(id, port);
+      return sample && { ...sample, cpuBusy: Math.min(sample.cpuBusy, 0.5) };
+    });
     // No home runner here, so the machine is the only candidate with capacity.
     const id = await startSession("placed automatically");
     expect(server.services.sessionRepo.get(id).runnerId).toBe(machineRecord()?.runnerId);
