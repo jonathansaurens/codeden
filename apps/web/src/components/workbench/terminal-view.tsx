@@ -83,7 +83,20 @@ export function TerminalView({
     const key = `${sessionId ?? "home"}:${slot}`;
     const ptyId = ephemeral ? undefined : attached.get(key);
     const channel = client.openTerminal({ sessionId, command, ptyId });
-    const offData = channel.onData((d) => term.write(d));
+    // While the history of a re-attached terminal is written, the view's own answers to the
+    // queries in it (background colour, cursor position) are dropped: the program that asked
+    // is long done, so they would reach the shell as typed input.
+    let replaying = 0;
+    const offData = channel.onData((d, replay) => {
+      if (!replay) {
+        term.write(d);
+        return;
+      }
+      replaying++;
+      term.write(d, () => {
+        replaying--;
+      });
+    });
     const offEvent = channel.onEvent((e) => {
       if (e.type === "opened" && !ephemeral) attached.set(key, e.ptyId);
       if (e.type === "exited") {
@@ -95,7 +108,9 @@ export function TerminalView({
         term.write(`\r\n\x1b[31m${e.message}\x1b[0m\r\n`);
       }
     });
-    const offInput = term.onData((d) => channel.write(d));
+    const offInput = term.onData((d) => {
+      if (replaying === 0) channel.write(d);
+    });
     const resize = () => {
       try {
         fit.fit();

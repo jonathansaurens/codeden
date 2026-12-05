@@ -225,7 +225,18 @@ export type TerminalClientMessage = z.infer<typeof TerminalClientMessage>;
 
 /** Server -> client control frames (sent as `\u0000` + JSON). */
 export const TerminalServerMessage = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("opened"), ptyId: PtyId, pid: z.int(), attached: z.boolean() }),
+  z.object({
+    type: z.literal("opened"),
+    ptyId: PtyId,
+    pid: z.int(),
+    attached: z.boolean(),
+    /**
+     * The next text frame is the terminal's history (re-attach), replayed into a fresh view.
+     * The view doesn't answer the queries in it (colour, cursor position): the program that
+     * asked is long done, and the answers would reach the shell as typed input.
+     */
+    replay: z.boolean().optional(),
+  }),
   z.object({ type: z.literal("exited"), ptyId: PtyId, exitCode: z.int().nullable() }),
   z.object({ type: z.literal("error"), message: z.string() }),
 ]);

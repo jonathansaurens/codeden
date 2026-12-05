@@ -47,12 +47,12 @@ const loginScript: Record<string, string[]> = {
 
 /** A small fake shell: prompt, echo, and canned output for a few commands. */
 export function mockTerminal(opts: OpenTerminalOptions): TerminalChannel {
-  const listeners = new Set<(d: string) => void>();
+  const listeners = new Set<(d: string, replay: boolean) => void>();
   const timers: ReturnType<typeof setTimeout>[] = [];
   const cwd = opts.sessionId ? "~/.codeden/wt/storefront/fix-checkout-flake" : "~";
   const prompt = `${c.green}➜${c.reset} ${c.cyan}${cwd}${c.reset} ${c.dim}(codeden/fix-checkout-flake)${c.reset} $ `;
   const emit = (d: string) => {
-    for (const l of listeners) l(d);
+    for (const l of listeners) l(d, false);
   };
   let line = "";
 

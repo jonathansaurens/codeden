@@ -32,7 +32,8 @@ export type TerminalEvent =
 export interface TerminalChannel {
   write(data: string): void;
   resize(cols: number, rows: number): void;
-  onData(listener: (data: string) => void): () => void;
+  /** Output; `replay` marks the terminal's history sent when re-attaching. */
+  onData(listener: (data: string, replay: boolean) => void): () => void;
   onEvent(listener: (event: TerminalEvent) => void): () => void;
   /** Detach (the terminal keeps running in the runner). */
   close(): void;
