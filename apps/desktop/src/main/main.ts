@@ -46,7 +46,8 @@ if (!app.requestSingleInstanceLock()) {
     event.preventDefault();
     desktop.openLink(url);
   });
-  app.on("activate", () => desktop.show());
+  // The window used last comes back, whichever server it shows.
+  app.on("activate", () => desktop.showCurrent());
   app.on("before-quit", (event) => desktop.beforeQuit(event));
   // Closing the last window keeps CodeDen in the tray; Quit is explicit.
   app.on("window-all-closed", () => {});

@@ -18,10 +18,16 @@ export interface MenuActions {
     open: (id: string) => void;
     add: () => void;
     manage: () => void;
+    /** "Open at Start": `last`, This Mac or a server's id (`./servers/choice`). */
+    startWith: string;
+    setStartWith: (id: string) => void;
   };
 }
 
-/** The Servers menu: each server with Cmd/Ctrl+1 to 9, then Add server and Manage servers. */
+/**
+ * The Servers menu: each server with Cmd/Ctrl+1 to 9, then Open at Start, Add server and Manage
+ * servers.
+ */
 export function serversMenu(servers: MenuActions["servers"]): MenuItemConstructorOptions {
   return {
     label: "Servers",
@@ -32,6 +38,18 @@ export function serversMenu(servers: MenuActions["servers"]): MenuItemConstructo
         click: () => servers.open(server.id),
       })),
       { type: "separator" },
+      {
+        label: "Open at Start",
+        submenu: [
+          { id: "last", label: "Last Used" },
+          ...servers.list.map((server) => ({ id: server.id, label: server.name })),
+        ].map((item) => ({
+          label: item.label,
+          type: "radio" as const,
+          checked: servers.startWith === item.id,
+          click: () => servers.setStartWith(item.id),
+        })),
+      },
       { label: "Add server...", click: servers.add },
       { label: "Manage servers...", click: servers.manage },
     ],
