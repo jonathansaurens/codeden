@@ -31,6 +31,8 @@ import type { Input } from "./stdin-scripts";
  */
 
 export interface RiskContext extends PathContext {
+  /** Full asks only before a credential is handed over (`SessionOptions.fullLetsAgentDecide`). */
+  fullLetsAgentDecide?: boolean;
   /** Hosts the agent may fetch freely. When omitted, web fetches are not flagged. */
   allowedHosts?: readonly string[];
   /** The shell a command runs in, for its quoting rules. Default `auto`. */
@@ -64,7 +66,8 @@ export function classifyWrite(target: string, ctx: RiskContext): RiskAssessment 
     return risky("outside_worktree", `Writes ${target}, outside the worktree`);
   }
   const access = codedenAccess(target, ctx);
-  if (access) return credentialsRisk(`Writes ${CODEDEN_WHAT[access]}: ${target}`);
+  if (access)
+    return credentialsRisk(`Writes ${CODEDEN_WHAT[access]}: ${target}`, access === "credentials");
   const permissions = agentPermissionsWrite(target, ctx);
   if (permissions) return permissions;
   if (!isWritable(target, ctx))
@@ -82,7 +85,8 @@ export function classifyWrite(target: string, ctx: RiskContext): RiskAssessment 
  */
 export function classifyRead(target: string, ctx: RiskContext): RiskAssessment {
   const access = codedenAccess(target, forReading(ctx));
-  if (access) return credentialsRisk(`Reads ${CODEDEN_WHAT[access]}: ${target}`);
+  if (access)
+    return credentialsRisk(`Reads ${CODEDEN_WHAT[access]}: ${target}`, access === "credentials");
   if (touchesProviderLogin(target, ctx)) return loginRisk(`Reads an agent CLI's login: ${target}`);
   if (touchesProviderTranscripts(target, ctx)) {
     return transcriptRisk(`Reads an agent CLI's transcripts: ${target}`);
@@ -106,7 +110,7 @@ export function classifyGlob(
   const dir = base ? resolveAgainst(base, ctx) : (ctx.dir ?? ctx.cwd);
   const alts = braceAlternatives(pattern);
   if (alts.some((alt) => touchesCodedenCredentials(alt, { ...ctx, dir }))) {
-    return credentialsRisk(`Lists CodeDen's own credential files: ${pattern}`);
+    return credentialsRisk(`Lists CodeDen's own credential files: ${pattern}`, true);
   }
   const reaches = alts.some((alt) => touchesCodedenHome(alt, forReading({ ...ctx, dir })));
   return reaches ? credentialsRisk(`Lists CodeDen's own home: ${pattern}`) : SAFE;

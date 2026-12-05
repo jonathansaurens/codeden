@@ -35,8 +35,14 @@ export { wildcardPattern } from "./wildcard";
  */
 
 /** A risky verdict on CodeDen's own home or credentials, which every level asks about. */
-export function credentialsRisk(reason: string): RiskAssessment {
-  return { risky: true, action: "secrets", reason, codeden: true };
+export function credentialsRisk(reason: string, credential = false): RiskAssessment {
+  return {
+    risky: true,
+    action: "secrets",
+    reason,
+    codeden: true,
+    ...(credential ? { credential: true as const } : {}),
+  };
 }
 
 /** The credential files in the session's CodeDen home, as absolute paths (none without one). */

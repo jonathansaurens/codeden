@@ -307,6 +307,12 @@ export const SessionOptions = z.object({
    * deleting, and anything else in the home still ask at every level (§11.2).
    */
   artifactsDir: z.string().min(1).optional(),
+  /**
+   * Full lets the agent decide (`autonomy.fullLetsAgentDecide`, §11.2): Claude Code runs in its
+   * own `auto` mode, Codex's requests are approved, and CodeDen asks only before a credential is
+   * handed over (CodeDen's own credential files, an agent CLI's login, an agent's allow-list).
+   */
+  fullLetsAgentDecide: z.boolean().optional(),
 });
 export type SessionOptions = z.infer<typeof SessionOptions>;
 export type SessionOptionsInit = z.input<typeof SessionOptions>;

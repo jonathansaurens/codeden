@@ -25,7 +25,7 @@ import { WILDCARD, wildcardPattern } from "./wildcard";
 
 /** A verdict on an agent CLI's login, which every level asks about. */
 export function loginRisk(reason: string): RiskAssessment {
-  return { risky: true, action: "secrets", reason, always: true };
+  return { risky: true, action: "secrets", reason, always: true, credential: true };
 }
 
 type Env = Readonly<Record<string, string | undefined>>;
