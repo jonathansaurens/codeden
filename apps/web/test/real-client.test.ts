@@ -121,6 +121,23 @@ describe("terminal channel", () => {
     expect(out).toEqual(["hello\r\n"]);
     expect(events).toEqual([{ type: "opened", ptyId: "pty-1", attached: false }]);
   });
+
+  it("marks the history of a re-attached terminal, and only that frame", () => {
+    const ch = openTerminalSocket("ws://x", { sessionId: "s1", ptyId: "pty-1" });
+    const ws = FakeSocket.instances.at(-1);
+    if (!ws) throw new Error("no socket");
+    const out: Array<[string, boolean]> = [];
+    ch.onData((d, replay) => out.push([d, replay]));
+    ws.readyState = 1;
+    const opened = { type: "opened", ptyId: "pty-1", pid: 3, attached: true, replay: true };
+    ws.push(`\u0000${JSON.stringify(opened)}`);
+    ws.push("old output\u001b]11;?\u001b\\");
+    ws.push("live output");
+    expect(out).toEqual([
+      ["old output\u001b]11;?\u001b\\", true],
+      ["live output", false],
+    ]);
+  });
 });
 
 describe("transcript watch", () => {

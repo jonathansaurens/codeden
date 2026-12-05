@@ -121,6 +121,41 @@ describe("terminal channel", () => {
     ws.close();
   });
 
+  it("says when a re-attached terminal's history follows", async () => {
+    const base = h.server.url.replace("http", "ws");
+    const headers = { authorization: `Bearer ${TOKEN}` };
+    const connect = (query: string) => {
+      const ws = new WebSocket(`${base}/ws/pty?${query}`, { headers });
+      const frames: Array<TerminalServerMessage | string> = [];
+      ws.on("message", (data) => {
+        const text = data.toString();
+        frames.push(
+          text.startsWith(TERMINAL_CONTROL_PREFIX)
+            ? TerminalServerMessage.parse(JSON.parse(text.slice(1)))
+            : text,
+        );
+      });
+      return { ws, frames };
+    };
+    const first = connect(`sessionId=${sessionId}`);
+    await waitUntil(() => first.frames.some((f) => typeof f !== "string" && f.type === "opened"));
+    const opened = first.frames.find((f) => typeof f !== "string" && f.type === "opened");
+    if (!opened || typeof opened === "string" || opened.type !== "opened")
+      throw new Error("no open");
+    expect(opened.replay).toBeUndefined();
+    first.ws.send(JSON.stringify({ type: "input", data: "echo codeden-before\r" }));
+    await waitUntil(() => first.frames.join("").includes("codeden-before"));
+    first.ws.close();
+
+    const again = connect(`sessionId=${sessionId}&ptyId=${opened.ptyId}`);
+    await waitUntil(() => again.frames.length >= 2);
+    expect(again.frames[0]).toMatchObject({ type: "opened", attached: true, replay: true });
+    expect(again.frames[1]).toEqual(expect.stringContaining("codeden-before"));
+    again.ws.send(JSON.stringify({ type: "kill" }));
+    await waitUntil(() => again.frames.some((f) => typeof f !== "string" && f.type === "exited"));
+    again.ws.close();
+  });
+
   it("needs the install token", async () => {
     const ws = new WebSocket(`${h.server.url.replace("http", "ws")}/ws/pty`);
     const status = await new Promise<number>((resolve) => {

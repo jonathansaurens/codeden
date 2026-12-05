@@ -12,10 +12,12 @@ export function openTerminalSocket(baseUrl: string, opts: OpenTerminalOptions): 
   if (opts.ptyId) params.set("ptyId", opts.ptyId);
   else if (opts.command) params.set("command", opts.command);
   const ws = new WebSocket(`${baseUrl}/ws/pty?${params}`);
-  const dataListeners = new Set<(d: string) => void>();
+  const dataListeners = new Set<(d: string, replay: boolean) => void>();
   const eventListeners = new Set<(e: TerminalEvent) => void>();
   const pending: string[] = [];
   let opened = false;
+  /** The next text frame is the history of a re-attached terminal. */
+  let replayNext = false;
   let size: { cols: number; rows: number } | undefined;
 
   const emit = (event: TerminalEvent) => {
@@ -38,6 +40,7 @@ export function openTerminalSocket(baseUrl: string, opts: OpenTerminalOptions): 
       }
       if (parsed.type === "opened") {
         opened = true;
+        replayNext = parsed.replay === true;
         for (const p of pending.splice(0)) ws.send(p);
         if (size) ws.send(JSON.stringify({ type: "resize", ...size }));
         emit({ type: "opened", ptyId: parsed.ptyId, attached: parsed.attached });
@@ -48,7 +51,9 @@ export function openTerminalSocket(baseUrl: string, opts: OpenTerminalOptions): 
       }
       return;
     }
-    for (const l of dataListeners) l(text);
+    const replay = replayNext;
+    replayNext = false;
+    for (const l of dataListeners) l(text, replay);
   };
   ws.onclose = (e) => {
     if (!opened && e.code !== 1000) emit({ type: "error", message: "Terminal unavailable" });

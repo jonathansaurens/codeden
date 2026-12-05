@@ -112,7 +112,13 @@ export class TerminalBridge {
         this.runners.set(query.ptyId, runner);
         this.attach(query.ptyId, ws);
         onReady(query.ptyId);
-        control(ws, { type: "opened", ptyId: query.ptyId, pid: attached.pid, attached: true });
+        control(ws, {
+          type: "opened",
+          ptyId: query.ptyId,
+          pid: attached.pid,
+          attached: true,
+          replay: Boolean(attached.scrollback),
+        });
         if (attached.scrollback) ws.send(attached.scrollback);
         if (attached.exited) {
           control(ws, { type: "exited", ptyId: query.ptyId, exitCode: attached.exitCode });
