@@ -30,8 +30,9 @@ function table(provider: string, sourceUrl: string, rows: Row[]): ModelPrice[] {
 /**
  * Bundled list prices in USD per million tokens, checked on `AS_OF` against the providers'
  * pricing pages. Cache writes are the 5-minute rate for Claude, and the default 30-minute rate
- * (1.25× input) for OpenAI's GPT-5.6 and later; OpenAI's earlier models charge none. Haiku 5.5 uses its rate for prompts up to 100k tokens. Users can
- * override or add models in the usage settings.
+ * (1.25× input) for OpenAI's GPT-5.6 and later; OpenAI's earlier models have no write rate, and
+ * `priceTokens` bills their writes as input. Haiku 5.5 uses its rate for prompts up to 100k
+ * tokens. Users can override or add models in the usage settings.
  */
 export const BUNDLED_PRICES: ModelPrice[] = [
   ...table("claude", ANTHROPIC, [
@@ -132,13 +133,17 @@ export function findPrice(
   return null;
 }
 
-/** USD for token counts at a price. */
+/**
+ * USD for token counts at a price. Cache writes are billed at least as input: a model with no
+ * cache-write rate (0, as for OpenAI's models before GPT-5.6) prices them at its input rate.
+ */
 export function priceTokens(tokens: TokenCounts, price: ModelPrice): number {
+  const write = price.cacheWritePerMTok > 0 ? price.cacheWritePerMTok : price.inputPerMTok;
   const usd =
     (tokens.inputTokens * price.inputPerMTok +
       tokens.outputTokens * price.outputPerMTok +
       tokens.cacheReadTokens * price.cacheReadPerMTok +
-      tokens.cacheWriteTokens * price.cacheWritePerMTok) /
+      tokens.cacheWriteTokens * write) /
     1_000_000;
   return Math.round(usd * 1e9) / 1e9;
 }
