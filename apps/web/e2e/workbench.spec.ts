@@ -159,9 +159,9 @@ test("editing a memory file previews the diff and writes the file", async ({ pag
   const file = join(env("CODEDEN_E2E_USER_HOME"), ".claude", "CLAUDE.md");
   expect(readFileSync(file, "utf8")).toBe(E2E_CLAUDE_MD);
   await page.goto(env("CODEDEN_E2E_LAUNCH_URL"));
-  await page.goto(`${new URL(env("CODEDEN_E2E_URL")).origin}/agents?tab=memory&project=global`);
+  await page.goto(`${new URL(env("CODEDEN_E2E_URL")).origin}/memory`);
 
-  await page.locator('[data-config-path=".claude/CLAUDE.md"]').click();
+  await page.locator('[data-config-root="home"][data-config-path=".claude/CLAUDE.md"]').click();
   const editor = page.getByTestId("config-file-editor");
   await expect(editor.locator(".cm-content")).toContainText("Keep answers short.");
   await editor.locator(".cm-content").click();

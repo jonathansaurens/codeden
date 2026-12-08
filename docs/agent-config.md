@@ -2,16 +2,31 @@
 
 CodeDen has first-class editors for each provider's **own** configuration: memory files, skills, subagents, MCP servers and hooks. It never keeps a private copy of what your agents load. Edits are written to the native files in place, so they show up in the terminal CLI too, and changes you make in the terminal show up in CodeDen.
 
-Open **Agents** from the sidebar or the command palette. It has five tabs: **Memory**, **Skills**, **Subagents**, **MCP servers** and **Hooks**. Pick a project at the top to see its files next to your user-level ones.
+**Memory** belongs to a project: open it from **Memory** under the project in the sidebar, the **Memory** button on the project's home, or **Memory** in the command palette. Skills, subagents, MCP servers and hooks are on the **Agents** page (sidebar footer or command palette), with tabs **Skills**, **Subagents**, **MCP servers** and **Hooks**; pick a project at the top to see its files next to your user-level ones.
 
 ![Reviewing a CLAUDE.md change before saving](images/agent-memory.png)
+
+## Memory
+
+A project's **Memory** page shows every instruction file its agents read, as a tree from the broadest to the most specific:
+
+- **Global:** the files in your home folder that apply to every project: `~/.claude/CLAUDE.md`, `~/.claude/rules/` and `~/.codex/AGENTS.md`.
+- **The project:** its `AGENTS.md`, `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md` and `.claude/rules/`, then each subfolder with its own `AGENTS.md` or `CLAUDE.md`.
+- **Auto memory:** the notes Claude Code keeps for the repository, with the topic files `MEMORY.md` links to under it.
+
+Each file says who reads it. `AGENTS.md` is marked **All agents**: it's the instructions file coding agents share, and Claude Code reads it too wherever no `CLAUDE.md` applies, or through an `@AGENTS.md` import. `CLAUDE.md` files are **Claude Code**'s, and `CLAUDE.local.md` is **personal** (not shared through the repository).
+
+**Files a memory file references sit under it.** An `@path` import (such as `@AGENTS.md` or `@~/.claude/my-notes.md`) is marked **imported**: Claude Code loads it together with the file. A Markdown link to a local `.md` file (such as `[design](docs/DESIGN.md)`) is marked **linked**: an agent reads it when it follows the link. References are followed four levels deep, as Claude Code follows imports. Paths in backticks or code blocks don't count, and only Markdown files in your home folder, the project or its auto-memory folder are followed. A referenced file that doesn't exist yet shows as **not created yet**, so you can create it from there. A file that has its own place in the tree (like `AGENTS.md` imported by `CLAUDE.md`) appears under the importing file as a pointer to that place.
+
+Pick a file to open it in the editor. Without any project, `/memory` shows the global files alone.
 
 ## What's covered
 
 | | Claude Code | Codex |
 |---|---|---|
 | **Memory (user)** | `~/.claude/CLAUDE.md`, `~/.claude/rules/**/*.md` | `~/.codex/AGENTS.md` (and `AGENTS.override.md`) |
-| **Memory (project)** | `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md`, nested `CLAUDE.md` files, `.claude/rules/` | `AGENTS.md` files, including nested ones |
+| **Memory (project)** | `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md`, nested `CLAUDE.md` files, `.claude/rules/`, and `AGENTS.md` where no `CLAUDE.md` applies | `AGENTS.md` files, including nested ones (shared by every agent) |
+| **Referenced files** | Markdown files a memory file imports (`@path`) or links to, four levels deep | Markdown files an `AGENTS.md` links to |
 | **Auto memory** | `~/.claude/projects/<project>/memory/` (or `autoMemoryDirectory` from `~/.claude/settings.json`); shared by all of a project's worktrees | |
 | **Skills** | `~/.claude/skills/<name>/SKILL.md`, `.claude/skills/` | `~/.codex/skills`, `~/.agents/skills`, `.agents/skills` |
 | **Subagents** | `~/.claude/agents/**/*.md`, `.claude/agents/` | `~/.codex/agents/*.toml`, `.codex/agents/` |
@@ -26,7 +41,7 @@ Nested scans skip dot-folders and build output.
 - **Backups.** Before any overwrite or delete, the old file (or skill folder) is copied to `~/.codeden/backups/agent-config/`.
 - **No lost edits.** If the file changed on disk since you opened it (for example the agent or your terminal edited it), the save is refused instead of overwriting.
 - **Atomic writes**, so a crash never leaves a half-written file.
-- **Scoped.** The editors only reach known agent-config locations. Anything else, `.git`, credential files and `..` paths are refused.
+- **Scoped.** The editors only reach known agent-config locations and the Markdown files your memory files reference. Anything else, `.git`, credential files and `..` paths are refused.
 - **Formatting is kept.** JSON files keep their indentation. In `~/.codex/config.toml` only the server's own `[mcp_servers.<name>]` block is replaced (or the `[[skills.config]]` entries a skill switch changes), and in Claude's `settings.json` files only the `hooks` or `skillOverrides` value is, so your comments and other settings stay byte for byte. Fields CodeDen doesn't know about are preserved.
 
 New files start from a sensible template (a skill folder with `SKILL.md`, a subagent with its frontmatter, and so on).
@@ -119,7 +134,7 @@ Claude Code reports command, HTTP and MCP tool hooks; prompt and agent hooks run
 
 For any session, **Details → What's loaded** shows which memory files, skills, subagents, MCP servers and hooks are actually in its context, computed the way each provider does it from the session's working directory:
 
-- **Claude** walks every folder up from the working directory for `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md` and `.claude/rules`, adds the auto-memory `MEMORY.md`, and the project's skills and subagents up to the repo root.
+- **Claude** walks every folder up from the working directory for `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md` and `.claude/rules` (or each folder's `AGENTS.md` when none of them has a `CLAUDE.md` or `CLAUDE.local.md`), adds the auto-memory `MEMORY.md` and the files these import with `@path`, and the project's skills and subagents up to the repo root. Claude Code's **Project instructions** setting, which can change the `AGENTS.md` rule, isn't read.
 - **Codex** takes `AGENTS.override.md` or `AGENTS.md` in `~/.codex` and in each folder from the repo root down to the working directory.
 
 It's the quickest way to answer "why did the agent do that?" when an old rule is still in play.

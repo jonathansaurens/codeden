@@ -26,6 +26,7 @@ interface Meta {
   name?: string;
   description?: string;
   onDemand?: boolean;
+  shared?: boolean;
 }
 
 const SKIP_DIRS = new Set(["node_modules", "dist", "build", "out", "target", "vendor", "coverage"]);
@@ -61,6 +62,7 @@ export function fileEntry(root: ConfigRoot, absolutePath: string, meta: Meta): A
     sizeBytes,
     modifiedAt,
     ...(meta.onDemand ? { onDemand: true } : {}),
+    ...(meta.shared ? { shared: true } : {}),
   };
 }
 

@@ -1,6 +1,6 @@
 import { type RiskAssessment, risky } from "./assessment";
 import { commandWrite } from "./command-writes";
-import { type PathContext, resolveAgainst } from "./paths";
+import { type PathContext, pathApi, resolveAgainst, samePath } from "./paths";
 import type { SimpleCommand } from "./shell";
 
 /**
@@ -8,7 +8,8 @@ import type { SimpleCommand } from "./shell";
  * - `project.json` (§9): its `setup` commands run in every new worktree and its `checks` are
  *   what sessions run after each turn.
  * - `automations/*.md` (§10): each project automation's prompt, permission level and schedule.
- * - `VISION.md` (§10.1): the factory's vision, including its protected areas.
+ * - `VISION.md` (§10.1): the factory's vision, including its protected areas. A `VISION.md` at
+ *   the worktree root counts too: the factory reads it when `.codeden/VISION.md` is missing.
  * An agent that rewrites one would choose what CodeDen runs or allows outside the approval
  * flow, for later sessions once it is merged. A running session's checks are frozen when it is
  * created, and an automation whose file changes what it does is switched off until a person
@@ -20,15 +21,15 @@ type CodedenFile = "config" | "automation" | "vision";
 
 /** Which of CodeDen's files `target` is, or the folder (`.codeden`, `.codeden/automations`) a copy may land in. */
 function codedenFileOf(target: string, ctx: PathContext): CodedenFile | undefined {
-  const parts = resolveAgainst(target, ctx)
-    .replace(/\\/g, "/")
-    .toLowerCase()
-    .split("/")
-    .filter(Boolean);
+  const resolved = resolveAgainst(target, ctx);
+  const parts = resolved.replace(/\\/g, "/").toLowerCase().split("/").filter(Boolean);
   const base = parts.at(-1) ?? "";
   if (base === ".codeden") return "config";
   const dot = parts.lastIndexOf(".codeden");
-  if (dot === -1) return undefined;
+  if (dot === -1) {
+    const atRoot = samePath(pathApi(ctx).dirname(resolved), ctx.cwd, ctx);
+    return base === "vision.md" && atRoot ? "vision" : undefined;
+  }
   const inside = parts.slice(dot + 1);
   if (inside[0] === "automations") return "automation";
   if (inside.length !== 1) return undefined;
@@ -64,6 +65,8 @@ export function projectConfigWrite(target: string, ctx: PathContext): RiskAssess
 
 /** A protected file named in code (`'.codeden/project.json'`, `.codeden/automations/x.md`). */
 const MENTION = /\.codeden[\\/]+(?:(project\.json)|(vision\.md)|(automations)(?![\w.-]))/i;
+/** The root vision file named in code (`'VISION.md'`, `"./vision.md"`), not one in a folder. */
+const ROOT_VISION_MENTION = /(?<![\w.\\/-])(?:\.[\\/]+)?vision\.md(?![\w.-])/i;
 
 /**
  * One simple command's write of CodeDen's protected files: a redirect, inline interpreter code
@@ -78,7 +81,10 @@ export function projectConfigCommand(
     write: (path) => projectConfigWrite(path, ctx),
     mention: (code) => {
       const named = MENTION.exec(code);
-      if (!named) return undefined;
+      if (!named) {
+        const root = ROOT_VISION_MENTION.exec(code);
+        return root ? projectConfigRisk(root[0], "vision") : undefined;
+      }
       const file: CodedenFile = named[1] ? "config" : named[2] ? "vision" : "automation";
       return projectConfigRisk(named[0], file);
     },

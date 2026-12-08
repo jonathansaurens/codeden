@@ -13,7 +13,7 @@ The technical details behind CodeDen: where it keeps its data, how to configure 
 | API keys | Settings, stored in the OS keychain |
 | Per-project setup | `.codeden/project.json` in the repo: worktree setup commands, the dev server and the project's checks |
 | Automations | `~/.codeden/automations/*.md` (all projects) and `<repo>/.codeden/automations/*.md` |
-| Project vision | `<repo>/.codeden/VISION.md` (software and dark factory) |
+| Project vision | `<repo>/.codeden/VISION.md`, or `<repo>/VISION.md` when that is missing (software and dark factory) |
 
 Inside the data directory:
 

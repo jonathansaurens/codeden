@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import type {
   AutonomyLevel,
   CompactSessionResponse,
@@ -48,12 +49,12 @@ import { compactingRefusal, compactionRunning, compactRefusal, startCompaction }
 import { derivePurpose, deriveWorkKey, findConflicts } from "./conflicts";
 import { planFork } from "./fork";
 import { planHandoff } from "./handoff";
-import type { InputDecorator } from "./input-decorator";
+import { type InputDecorator, mayHaveStarted } from "./input-decorator";
 import type { LaunchFork, SessionLauncher } from "./launcher";
 import type { Outbox } from "./outbox";
 import { isTransientRunnerError, isTurnRunningError, OutboxHolds } from "./outbox-holds";
 import { planModeUnsupported, readOnlyUnsupported } from "./permissions";
-import { autoOrder } from "./provider-order";
+import { AUTO_ORDER, autoOrder } from "./provider-order";
 import type { Answerer, QuestionBroker } from "./questions";
 import { applyPendingConfig, updateSession } from "./reconfigure";
 import type { SessionRepo, StoredStartMeta } from "./repo";
@@ -658,6 +659,7 @@ export class SessionService {
     const runner = this.runnerOf(session.id);
     await applyPendingConfig(this.deps.repo, runner, session);
     const previous = session.status;
+    const turnsBefore = this.deps.repo.turnCount(session.id);
     // Messaging an archived agent session brings it back; an archived role session never gets
     // here (`send` refuses it) and would stay archived.
     this.deps.repo.update(session.id, (s) => ({
@@ -681,6 +683,10 @@ export class SessionService {
         await this.deps.launcher.resume(this.deps.repo.get(session.id), input);
       }
     } catch (error) {
+      // The runner answered too late (or the link dropped), but the turn this input started
+      // already reached the server: it was delivered. Undoing it would show the session idle
+      // under a running turn and send the message a second time (#657).
+      if (mayHaveStarted(error) && this.deps.repo.turnCount(session.id) > turnsBefore) return;
       // Refused because the provider is running a turn: the session is running, so it stays so
       // and that turn's end delivers what waits. Anything else: back to how it was.
       if (!isTurnRunningError(error)) {
@@ -692,7 +698,12 @@ export class SessionService {
     }
   }
 
-  /** Queue a message; `at` is a place reserved for it earlier (`Outbox.reserve`). */
+  /**
+   * Queue a message; `at` is a place reserved for it earlier (`Outbox.reserve`). A message from
+   * CodeDen's own senders (a PM, the orchestrator, an automation…) that is already waiting
+   * word for word from the same sender is not queued twice: the waiting one carries it (#657).
+   * The user's messages are always queued.
+   */
   private enqueue(
     id: string,
     input: UserInput,
@@ -700,7 +711,11 @@ export class SessionService {
     at?: string,
   ): SendMessageResponse {
     const session = this.deps.repo.get(id);
-    this.deps.outbox.push(id, this.externalize(session, input), from, at);
+    const stored = this.externalize(session, input);
+    const waiting =
+      from !== "user" &&
+      this.deps.outbox.list(id).some((m) => m.from === from && isDeepStrictEqual(m.input, stored));
+    if (!waiting) this.deps.outbox.push(id, stored, from, at);
     return { status: "queued" };
   }
 
@@ -759,13 +774,21 @@ export class SessionService {
     return runner.providers().find((p) => p.id === id);
   }
 
+  /** A new session's provider. One turned off in Settings → Providers is never chosen. */
   private resolveProvider(req: StartSessionRequest, projectDefault: string | null): string {
-    const available = this.deps.runner.providers().map((p) => p.id);
+    const loaded = this.deps.runner.providers().map((p) => p.id);
+    const { disabled } = this.deps.settings.get().providers;
     const connected = this.deps.runner.isConnected();
     if (req.provider && req.provider !== "auto") {
-      if (connected && !available.includes(req.provider)) {
+      if (disabled.includes(req.provider)) {
         throw badRequest(
-          `Provider ${req.provider} is not available. Loaded providers: ${available.join(", ") || "none"}`,
+          `Provider ${req.provider} is turned off in Settings → Providers. Turn it on to start sessions on it.`,
+          "provider_disabled",
+        );
+      }
+      if (connected && !loaded.includes(req.provider)) {
+        throw badRequest(
+          `Provider ${req.provider} is not available. Loaded providers: ${loaded.join(", ") || "none"}`,
           "unknown_provider",
         );
       }
@@ -773,20 +796,31 @@ export class SessionService {
     }
     const configured = this.configuredProvider(req.role, projectDefault);
     if (configured) return configured;
-    return autoOrder(available)[0] ?? "claude";
+    // Before the runner has listed its providers, take the first preferred one that's switched
+    // on: a turned-off Claude must not read as "every provider is turned off".
+    const auto = autoOrder(loaded.length > 0 ? loaded : AUTO_ORDER).find(
+      (id) => !disabled.includes(id),
+    );
+    if (auto) return auto;
+    throw badRequest(
+      "Every provider is turned off in Settings → Providers. Turn one on to start a session.",
+      "provider_disabled",
+    );
   }
 
   /**
    * The provider that settings name for a role's new sessions: the project's default, else the
    * role's (`settings.providers.<role>`). Null when both leave it to Auto, or name a provider
-   * the connected runner doesn't have.
+   * the connected runner doesn't have or that is turned off in Settings.
    */
   configuredProvider(role: Session["role"], projectDefault: string | null): string | null {
     const available = this.deps.runner.providers().map((p) => p.id);
     const connected = this.deps.runner.isConnected();
-    const roleDefault = this.deps.settings.get().providers[role].provider;
+    const { providers } = this.deps.settings.get();
+    const roleDefault = providers[role].provider;
     for (const choice of [projectDefault, roleDefault === "auto" ? null : roleDefault]) {
-      if (choice && (!connected || available.includes(choice))) return choice;
+      if (!choice || providers.disabled.includes(choice)) continue;
+      if (!connected || available.includes(choice)) return choice;
     }
     return null;
   }

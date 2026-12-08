@@ -1,8 +1,9 @@
-import type {
-  FactoryItem,
-  FactoryItemSource,
-  FactoryLimits,
-  ProtectedAreas,
+import {
+  type FactoryItem,
+  type FactoryItemSource,
+  type FactoryLimits,
+  type ProtectedAreas,
+  ROOT_VISION_FILE,
 } from "@codeden/contracts";
 import { matchingGlobs } from "./globs";
 import { isTestFile } from "./test-files";
@@ -166,12 +167,16 @@ export function alwaysProtectedWhy(path: string): string {
 export const LICENSE_WHY = "the project's license terms";
 
 /**
- * The vision's protected areas plus the vision file itself, which is always protected wherever
- * the project keeps it (`Project.visionPath`; the default is under `.codeden/` anyway).
+ * The vision's protected areas plus the vision files themselves, always protected wherever the
+ * project keeps its vision: `Project.visionPath` (the default is under `.codeden/` anyway) and a
+ * `VISION.md` at the project root, the fallback when that file is missing (`visionPathOf`). Both
+ * are protected whichever is in use, since adding or removing one can switch the vision. The
+ * root name has no slash, so it matches in any folder (any case), which covers a project kept
+ * below the repo root.
  */
 export function withVisionFile(areas: ProtectedAreas, visionPath: string): ProtectedAreas {
   const file = visionPath.replaceAll("\\", "/").replace(/^\.\//, "");
-  return { ...areas, globs: [...areas.globs, file] };
+  return { ...areas, globs: [...areas.globs, file, ROOT_VISION_FILE] };
 }
 
 /**

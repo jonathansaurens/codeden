@@ -39,9 +39,18 @@ export const providersWith = (feature: keyof AgentConfigFeatures): AgentConfigPr
  * - `memory`: CLAUDE.md / CLAUDE.local.md / AGENTS.md files.
  * - `rule`: `.claude/rules/**.md`.
  * - `auto_memory`: files in Claude's auto-memory folder (`MEMORY.md` is the index).
+ * - `reference`: another Markdown file that a memory file imports (`@path`) or links to,
+ *   listed so the memory hierarchy shows it under that file (`AgentConfigFile.references`).
  * - `skill`: a skill's `SKILL.md`. - `subagent`: a subagent definition.
  */
-export const AgentConfigKind = z.enum(["memory", "rule", "auto_memory", "skill", "subagent"]);
+export const AgentConfigKind = z.enum([
+  "memory",
+  "rule",
+  "auto_memory",
+  "reference",
+  "skill",
+  "subagent",
+]);
 export type AgentConfigKind = z.infer<typeof AgentConfigKind>;
 
 /** `user`: the user's home config. `project`: shared in the repo. `local`: personal, per project. */
@@ -52,7 +61,8 @@ export type AgentConfigScope = z.infer<typeof AgentConfigScope>;
  * Where a file lives: `home` (relative to the user's home), `project` (relative to a
  * project's checkout) or `auto_memory` (relative to the project's Claude auto-memory folder).
  * Only known agent-config locations are accepted (CLAUDE.md, AGENTS.md, rules, skills,
- * subagents, auto memory); anything else is refused.
+ * subagents, auto memory), plus Markdown files those memory files import or link to (pass the
+ * `projectId` for one a project's memory file references); anything else is refused.
  */
 export const AgentConfigLocator = z.object({
   root: z.enum(["home", "project", "auto_memory"]),
@@ -62,6 +72,17 @@ export const AgentConfigLocator = z.object({
   path: z.string().min(1).max(1_000),
 });
 export type AgentConfigLocator = z.infer<typeof AgentConfigLocator>;
+
+/**
+ * A Markdown file a memory file points at. `import`: an `@path` import, which Claude Code loads
+ * together with the file (up to four hops deep). `link`: a Markdown link to a local file, which
+ * an agent reads when it follows it. The target is listed among the files (often as a
+ * `reference`), at this locator.
+ */
+export const AgentConfigReference = AgentConfigLocator.extend({
+  via: z.enum(["import", "link"]),
+});
+export type AgentConfigReference = z.infer<typeof AgentConfigReference>;
 
 /** One discovered file. */
 export const AgentConfigFile = AgentConfigLocator.extend({
@@ -78,6 +99,13 @@ export const AgentConfigFile = AgentConfigLocator.extend({
   modifiedAt: Timestamp.nullable(),
   /** Loaded only when the agent reads files in that folder (nested CLAUDE.md). */
   onDemand: z.boolean().optional(),
+  /**
+   * A project's `AGENTS.md`: the instructions file coding agents share, not one provider's.
+   * Claude Code reads it where no CLAUDE.md applies, or through an `@AGENTS.md` import.
+   */
+  shared: z.boolean().optional(),
+  /** Markdown files this memory file imports or links to, in the order they appear. */
+  references: z.array(AgentConfigReference).optional(),
 });
 export type AgentConfigFile = z.infer<typeof AgentConfigFile>;
 

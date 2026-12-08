@@ -3,6 +3,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import {
   AlertTriangle,
   Bot,
+  Brain,
   FileText,
   FolderGit2,
   GitBranch,
@@ -103,6 +104,11 @@ export function ProjectPage({
         actions={
           <>
             {factory && <OpenFactoryViewButton projectId={projectId} />}
+            <Button size="sm" variant="ghost" asChild>
+              <Link to="/projects/$projectId/memory" params={{ projectId }}>
+                <Brain /> Memory
+              </Link>
+            </Button>
             <Button size="sm" variant="ghost" asChild>
               <Link to="/projects/$projectId/vision" params={{ projectId }}>
                 <FileText /> Vision

@@ -76,7 +76,10 @@ function mockAgentConfig(world: MockWorld): AgentConfigApi {
     list: (q) =>
       delay({
         files: configFiles.filter(
-          (f) => (!q.provider || f.provider === q.provider) && (!q.kind || f.kind === q.kind),
+          (f) =>
+            (q.projectId || f.root === "home") &&
+            (!q.provider || f.provider === q.provider) &&
+            (!q.kind || f.kind === q.kind),
         ),
         autoMemoryDir: q.projectId
           ? "C:\\Users\\you\\.claude\\projects\\C--Code-storefront\\memory"
