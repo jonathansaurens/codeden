@@ -184,6 +184,22 @@ describe("cloning into a folder that already exists", () => {
     });
   });
 
+  it("refuses a clone of a fork whose upstream is the repository", async () => {
+    mkdirSync(dest(), { recursive: true });
+    git(dest(), "init", "-q");
+    git(dest(), "remote", "add", "origin", "https://github.com/me/demo.git");
+    git(dest(), "remote", "add", "upstream", "https://github.com/octo/demo.git");
+
+    // The project would take its repository from origin, so this is not a clone of octo/demo.
+    await expect(
+      service.create({ source: { type: "clone", url: "octo/demo", path: dest() } }),
+    ).rejects.toMatchObject({
+      code: "destination_exists",
+      message: expect.stringContaining("already exists and holds a clone of me/demo."),
+    });
+    expect(service.list()).toEqual([]);
+  });
+
   it("refuses a non-empty folder that is not a git checkout", async () => {
     mkdirSync(dest(), { recursive: true });
     writeFileSync(join(dest(), "notes.txt"), "mine");

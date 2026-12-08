@@ -30,22 +30,23 @@ async function git(exec: Exec, cwd: string, args: string[]): Promise<string | nu
   return result.code === 0 ? result.stdout.trim() : null;
 }
 
-/** The remote URLs of the checkout whose root is `dir`; null when `dir` is not a checkout's root. */
-async function checkoutRemotes(exec: Exec, dir: string): Promise<string[] | null> {
+/**
+ * The `origin` URL of the checkout whose root is `dir`; null when `dir` is not a checkout's root
+ * or has no `origin`. Only `origin` counts: it is the remote a project takes its GitHub
+ * repository from (`detectProject`), so a clone of a fork whose `upstream` is the requested
+ * repository is not a clone of that repository.
+ */
+async function checkoutOrigin(exec: Exec, dir: string): Promise<string | null> {
   const root = await git(exec, dir, ["rev-parse", "--show-toplevel"]);
   if (!root || !sameRealPath(root, dir)) return null;
-  const config = await git(exec, dir, ["config", "--get-regexp", "^remote\\..*\\.url$"]);
-  return (config ?? "")
-    .split("\n")
-    .map((line) => line.split(/\s+/, 2)[1])
-    .filter((url): url is string => Boolean(url));
+  return (await git(exec, dir, ["remote", "get-url", "origin"])) || null;
 }
 
 /**
  * What a clone into `dest` should do: `"clone"` when the folder is missing or empty, `"reuse"`
- * when it is already a checkout of `url` (https and ssh forms of a GitHub repository match).
- * Any other non-empty folder is refused (409 `destination_exists`), naming the repository it
- * holds when it is a checkout.
+ * when it is already a checkout whose `origin` is `url` (https and ssh forms of a GitHub
+ * repository match). Any other non-empty folder is refused (409 `destination_exists`), naming
+ * the repository its `origin` points at when it has one.
  */
 export async function cloneDestination(
   exec: Exec,
@@ -59,10 +60,9 @@ export async function cloneDestination(
     return "clone";
   }
   if (entries.length === 0) return "clone";
-  const remotes = await checkoutRemotes(exec, dest);
-  const wanted = repositoryKey(url);
-  if (remotes?.some((remote) => repositoryKey(remote) === wanted)) return "reuse";
-  const holds = remotes?.[0] ? `holds a clone of ${describeRemote(remotes[0])}` : "is not empty";
+  const origin = await checkoutOrigin(exec, dest);
+  if (origin && repositoryKey(origin) === repositoryKey(url)) return "reuse";
+  const holds = origin ? `holds a clone of ${describeRemote(origin)}` : "is not empty";
   throw conflict(
     `${dest} already exists and ${holds}. Choose another folder, or add it as a local folder.`,
     "destination_exists",
